@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPRT · SME Portfolio Review</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f8f7f4;--bg2:#ffffff;--bg3:#f0ede8;--border:#e2ddd6;--border2:#d4cfc8;
+  --text:#1a1714;--text2:#5a5450;--text3:#8a8480;
+  --idlc:#c8102e;--idlc-dim:rgba(200,16,46,0.10);
+  --green:#0e7c4a;--green-bg:rgba(14,124,74,0.09);
+  --amber:#b55a00;--amber-bg:rgba(181,90,0,0.09);
+  --red:#c8102e;--red-bg:rgba(200,16,46,0.09);
+  --blue:#1a56a0;--blue-bg:rgba(26,86,160,0.09);
+  --purple:#6b21a8;--purple-bg:rgba(107,33,168,0.09);
+  --shadow:0 1px 3px rgba(0,0,0,0.07),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 12px rgba(0,0,0,0.08),0 1px 3px rgba(0,0,0,0.05);
+  --radius:10px;--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --nav-h:58px;--sidebar-w:228px;
+}
+[data-theme="dark"]{
+  --bg:#111010;--bg2:#1c1b1a;--bg3:#252322;--border:#2e2c2a;--border2:#3a3836;
+  --text:#f0ede8;--text2:#a09890;--text3:#6a6460;
+  --idlc:#e8304a;--idlc-dim:rgba(232,48,74,0.12);
+  --green:#22c074;--green-bg:rgba(34,192,116,0.10);
+  --amber:#f0a050;--amber-bg:rgba(240,160,80,0.10);
+  --red:#e8304a;--red-bg:rgba(232,48,74,0.10);
+  --blue:#4a9ef0;--blue-bg:rgba(74,158,240,0.10);
+  --purple:#c084fc;--purple-bg:rgba(192,132,252,0.10);
+  --shadow:0 1px 3px rgba(0,0,0,0.3);--shadow-md:0 4px 12px rgba(0,0,0,0.4);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;transition:background .25s,color .25s}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+/* NAV */
+.nav{position:fixed;top:0;left:0;right:0;height:var(--nav-h);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:14px;z-index:100;box-shadow:var(--shadow)}
+.nav-logo{display:flex;align-items:center;gap:10px}
+.nav-logo-mark{width:32px;height:32px;background:var(--idlc);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:white;font-weight:500;letter-spacing:-.5px}
+.nav-title{font-weight:600;font-size:15px;color:var(--text);letter-spacing:-.2px}
+.nav-subtitle{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.nav-spacer{flex:1}
+.nav-date{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.btn-icon{width:32px;height:32px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .15s}
+.btn-icon:hover{background:var(--border);color:var(--text)}
+.load-btn{height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--idlc);background:var(--idlc);color:white;cursor:pointer;font-family:var(--font);font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px;transition:all .15s;white-space:nowrap}
+.load-btn:hover{opacity:.88}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+/* SIDEBAR */
+.sidebar{position:fixed;top:var(--nav-h);left:0;bottom:0;width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);padding:12px 10px;overflow-y:auto;z-index:50}
+.sidebar-section{margin-bottom:18px}
+.sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:0 8px;margin-bottom:5px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;cursor:pointer;transition:all .15s;color:var(--text2);font-size:13px;position:relative}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--idlc-dim);color:var(--idlc);font-weight:500}
+.nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--idlc);border-radius:2px}
+.nav-icon{font-size:14px;width:18px;text-align:center;flex-shrink:0}
+.nav-badge{margin-left:auto;font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:10px;background:var(--idlc-dim);color:var(--idlc)}
+.file-item{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:6px;font-size:11px;color:var(--text3)}
+.file-item.loaded{color:var(--green)}
+.file-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0}
+.file-item.loaded .file-dot{background:var(--green)}
+.file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:10px}
+/* REGION PILLS */
+.region-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.region-pill{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;border:1px solid var(--border);color:var(--text2);background:var(--bg2)}
+.region-pill:hover{background:var(--bg3)}
+.region-pill.active{color:white}
+.region-pill.p-all.active{background:var(--idlc);border-color:var(--idlc)}
+.region-pill.p-ar.active{background:var(--blue);border-color:var(--blue)}
+.region-pill.p-km.active{background:var(--green);border-color:var(--green)}
+.region-pill.p-ms.active{background:var(--amber);border-color:var(--amber)}
+/* MAIN */
+.main{margin-left:var(--sidebar-w);padding-top:var(--nav-h);min-height:100vh}
+.content{padding:22px 24px}
+/* SECTION HEADER */
+.section-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px}
+.section-title{font-size:18px;font-weight:600;color:var(--text);letter-spacing:-.3px}
+.section-meta{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:3px}
+/* KPI */
+.kpi-grid{display:grid;gap:12px;margin-bottom:20px}
+.kpi-grid-4{grid-template-columns:repeat(4,1fr)}
+.kpi-grid-5{grid-template-columns:repeat(5,1fr)}
+.kpi-grid-auto{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.kpi-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);transition:box-shadow .2s}
+.kpi-card:hover{box-shadow:var(--shadow-md)}
+.kpi-label{font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+.kpi-value{font-size:21px;font-weight:600;color:var(--text);letter-spacing:-.5px;line-height:1}
+.kpi-sub{font-size:11px;color:var(--text3);margin-top:6px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.kpi-delta{font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4px}
+.kpi-delta.up{background:var(--red-bg);color:var(--red)}
+.kpi-delta.down{background:var(--green-bg);color:var(--green)}
+.kpi-delta.neutral{background:var(--amber-bg);color:var(--amber)}
+.kpi-card.a-red{border-top:3px solid var(--red)}
+.kpi-card.a-green{border-top:3px solid var(--green)}
+.kpi-card.a-amber{border-top:3px solid var(--amber)}
+.kpi-card.a-blue{border-top:3px solid var(--blue)}
+/* REGION CARDS */
+.region-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;cursor:pointer;transition:all .2s;box-shadow:var(--shadow)}
+.region-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.region-card.ar{border-left:4px solid var(--blue)}
+.region-card.km{border-left:4px solid var(--green)}
+.region-card.ms{border-left:4px solid var(--amber)}
+.region-card-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.region-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rm-val{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text)}
+.rm-lbl{font-size:10px;color:var(--text3);margin-top:1px}
+/* TABLES */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:18px}
+.card-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.card-title{font-size:13px;font-weight:600;color:var(--text)}
+.card-body{overflow-x:auto}
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table thead th{padding:8px 12px;text-align:left;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);border-bottom:1px solid var(--border);background:var(--bg3);font-weight:400;white-space:nowrap}
+.data-table thead th.r{text-align:right}
+.data-table tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+.data-table tbody tr:last-child{border-bottom:none}
+.data-table tbody tr:hover{background:var(--bg3)}
+.data-table td{padding:8px 12px;color:var(--text2);white-space:nowrap}
+.data-table td.r{text-align:right}
+.data-table td.nm{color:var(--text);font-weight:500}
+.data-table td.mn{font-family:var(--mono);font-size:11px}
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;font-size:10px;font-family:var(--mono);font-weight:500}
+.b-red{background:var(--red-bg);color:var(--red)}
+.b-green{background:var(--green-bg);color:var(--green)}
+.b-amber{background:var(--amber-bg);color:var(--amber)}
+.b-blue{background:var(--blue-bg);color:var(--blue)}
+.b-grey{background:var(--bg3);color:var(--text3)}
+/* PROGRESS */
+.pw{display:flex;align-items:center;gap:7px}
+.pb{flex:1;height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;min-width:55px}
+.pf{height:100%;border-radius:3px;transition:width .6s}
+.pp{font-family:var(--mono);font-size:11px;color:var(--text2);min-width:34px;text-align:right}
+/* CHARTS */
+.charts-row{display:grid;gap:14px;margin-bottom:18px}
+.cr2{grid-template-columns:1fr 1fr}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow)}
+.chart-title{font-size:12px;font-weight:600;color:var(--text);margin-bottom:12px}
+/* TABS */
+.tab-bar{display:flex;gap:4px;margin-bottom:18px;background:var(--bg3);padding:4px;border-radius:8px;width:fit-content}
+.tab{padding:5px 14px;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);transition:all .15s}
+.tab.active{background:var(--bg2);color:var(--text);font-weight:500;box-shadow:var(--shadow)}
+/* SEARCH */
+.search-bar{display:flex;align-items:center;gap:7px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:5px 11px}
+.search-bar input{background:none;border:none;outline:none;font-family:var(--font);font-size:12px;color:var(--text);width:170px}
+.search-bar input::placeholder{color:var(--text3)}
+/* CHASE */
+.chase-item{display:flex;align-items:center;gap:11px;padding:10px 14px;border-bottom:1px solid var(--border);transition:background .1s}
+.chase-item:last-child{border-bottom:none}
+.chase-item:hover{background:var(--bg3)}
+.chase-rank{font-family:var(--mono);font-size:11px;color:var(--text3);width:22px;text-align:center}
+.chase-name{font-size:13px;font-weight:500;color:var(--text);flex:1}
+.chase-sub{font-size:11px;color:var(--text3)}
+/* LANDING */
+.landing{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - var(--nav-h));flex-direction:column;gap:22px;text-align:center;padding:40px}
+.step-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;max-width:170px;text-align:left}
+.step-num{font-family:var(--mono);font-size:11px;color:var(--idlc);margin-bottom:5px}
+.step-text{font-size:12px;color:var(--text2);line-height:1.5}
+/* FILE DROP */
+.fdz{width:100%;max-width:540px;border:1.5px dashed var(--border2);border-radius:var(--radius);padding:26px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg2);display:block}
+.fdz:hover,.fdz.dragover{border-color:var(--idlc);background:var(--idlc-dim)}
+.fdz input{display:none}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:26px;max-width:500px;width:90%;box-shadow:var(--shadow-md)}
+.modal-title{font-size:16px;font-weight:600;margin-bottom:7px}
+.modal-desc{font-size:13px;color:var(--text2);margin-bottom:18px;line-height:1.6}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.btn-ghost{padding:7px 16px;border-radius:7px;border:1px solid var(--border);background:none;font-family:var(--font);font-size:13px;color:var(--text2);cursor:pointer}
+.btn-primary{padding:7px 18px;border-radius:7px;border:none;background:var(--idlc);font-family:var(--font);font-size:13px;color:white;cursor:pointer;font-weight:500}
+.frow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+.frow:last-child{border-bottom:none}
+.ftag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px}
+.ft-dis{background:var(--red-bg);color:var(--red)}
+.ft-npl{background:var(--blue-bg);color:var(--blue)}
+.ft-set{background:var(--amber-bg);color:var(--amber)}
+.ft-col{background:var(--green-bg);color:var(--green)}
+.ft-d2{background:var(--idlc-dim);color:var(--idlc)}
+.ft-org{background:var(--purple-bg);color:var(--purple)}
+.ft-unk{background:var(--bg3);color:var(--text3)}
+/* TOAST */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--text);color:var(--bg);padding:11px 17px;border-radius:8px;font-size:13px;z-index:300;transform:translateY(60px);opacity:0;transition:all .3s;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+/* EMPTY */
+.empty-state{text-align:center;padding:44px 22px;color:var(--text3)}
+.empty-icon{font-size:30px;margin-bottom:11px;opacity:.4}
+.empty-text{font-size:13px;line-height:1.6}
+@media(max-width:900px){
+  .sidebar{display:none}.main{margin-left:0}
+  .kpi-grid-4,.kpi-grid-5{grid-template-columns:repeat(2,1fr)}
+  .cr2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo">
+    <div class="nav-logo-mark">SPRT</div>
+    <div><div class="nav-title">Portfolio Review</div><div class="nav-subtitle">SME Banking · IDLC Finance</div></div>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="nav-date" id="navDate"></div>
+  <div class="status-dot" id="statusDot" style="display:none"></div>
+  <button class="btn-icon" id="themeBtn" title="Toggle dark mode">🌙</button>
+  <button class="load-btn" onclick="openLoadModal()">📂 Load Files</button>
+</nav>
+
+<aside class="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-label">Modules</div>
+    <div class="nav-item active" onclick="goTo('overview')" id="nav-overview"><span class="nav-icon">◎</span>Overview</div>
+    <div class="nav-item" onclick="goTo('regions')" id="nav-regions"><span class="nav-icon">🗂</span>Regional View</div>
+    <div class="nav-item" onclick="goTo('portfolio')" id="nav-portfolio"><span class="nav-icon">📊</span>Portfolio Health</div>
+    <div class="nav-item" onclick="goTo('collection')" id="nav-collection"><span class="nav-icon">💰</span>Collection</div>
+    <div class="nav-item" onclick="goTo('dishonor')" id="nav-dishonor"><span class="nav-icon">⚠️</span>Dishonor</div>
+    <div class="nav-item" onclick="goTo('disbursement')" id="nav-disbursement"><span class="nav-icon">🏦</span>Disbursement</div>
+    <div class="nav-item" onclick="goTo('settlement')" id="nav-settlement"><span class="nav-icon">🎯</span>Settlement</div>
+    <div class="nav-item" onclick="goTo('chase')" id="nav-chase"><span class="nav-icon">🔴</span>Chase List<span class="nav-badge" id="chaseBadge">0</span></div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">Loaded Files</div>
+    <div id="sidebarFiles"></div>
+  </div>
+</aside>
+
+<main class="main"><div class="content" id="mc"></div></main>
+
+<div class="modal-overlay" id="loadModal">
+  <div class="modal">
+    <div class="modal-title">📂 Load Data Files</div>
+    <div class="modal-desc">Select your SPRT Excel files. Auto-detected by column structure — filenames don't matter.</div>
+    <label class="fdz" id="dropZone">
+      <input type="file" id="fileInput" multiple accept=".xlsx,.xls" onchange="handleFiles(this.files)">
+      <div style="font-size:28px;opacity:.4">📁</div>
+      <div style="font-size:13px;color:var(--text2);margin-top:8px">Click to select or drag & drop</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px;font-family:var(--mono)">Dishonor · Collection · ISP/NPL · Settlement · Disbursement</div>
+    </label>
+    <div id="fileList"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="processFiles()">Load →</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// ORGANOGRAM — updated 2026 version
+// ═══════════════════════════════════════════════
+const ORG = [
+  // Ashaqur Rahman (AR)
+  {code:'129',branch:'Barisal',      bh:'S. M. Imtiaz Uddin',        cl:'-',                        horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'131',branch:'Faridpur',     bh:'Golam Hazrat',               cl:'Sk. Syid Ahamed',          horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'119',branch:'Jessore',      bh:'Mohammad Shaifur Rahman',    cl:'Mohammad Shaifur Rahman',  horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'120',branch:'Khulna',       bh:'Munshi Hasibul Islam',       cl:'Mohammad Shaifur Rahman',  horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'123',branch:'Kushtia',      bh:'Sk. Syid Ahamed',            cl:'Sk. Syid Ahamed',          horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'117',branch:'Mirpur',       bh:'Md. Murad Hossain',          cl:'Md. Mizanur Rahman',       horb:'Ashaqur Rahman',        rcm:'Abdul Kabir'},
+  {code:'501',branch:'Satkhira',     bh:'Sangib Kumer Sarker',        cl:'Mohammad Shaifur Rahman',  horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  {code:'118',branch:'Tongi',        bh:'Md. Mizanur Rahman',         cl:'Md. Mizanur Rahman',       horb:'Ashaqur Rahman',        rcm:'Syed Ashif Hossain'},
+  {code:'105',branch:'Gulshan',      bh:'Mohammad Arfan Ali Khan',    cl:'Mohammad Arfan Ali Khan',  horb:'Ashaqur Rahman',        rcm:'Abdul Kabir'},
+  {code:'110',branch:'Imamganj',     bh:'Md. Moynal Hosain',          cl:'Mohammad Arfan Ali Khan',  horb:'Ashaqur Rahman',        rcm:'Abdul Kabir'},
+  {code:'116',branch:'Keranigonj',   bh:'Md. Shahinoor Islam',        cl:'Mohammad Arfan Ali Khan',  horb:'Ashaqur Rahman',        rcm:'Abdul Kabir'},
+  // FIX: Bhola added — appears in data, closest region is AR (Barisal)
+  {code:'BHL',branch:'Bhola',        bh:'—',                          cl:'-',                        horb:'Ashaqur Rahman',        rcm:'Md. Showkat Ali'},
+  // Khandoker Maruf Momin (KMM)
+  {code:'103',branch:'Agrabad',      bh:'Saiful Islam',               cl:'Md. Matiur Rahman',        horb:'Khandoker Maruf Momin', rcm:'Syful Azam'},
+  {code:'128',branch:'Chowmuhani',   bh:'Mohammad Matiur Rahman',     cl:'Md. Matiur Rahman',        horb:'Khandoker Maruf Momin', rcm:'Syful Azam'},
+  {code:'127',branch:'Elephant Road',bh:'Md. Saidur Rahman',          cl:'Md. Qumruzzaman',          horb:'Khandoker Maruf Momin', rcm:'Nazrul Islam'},
+  {code:'504',branch:'Feni',         bh:'Md. Sohel Rana',             cl:'Md. Matiur Rahman',        horb:'Khandoker Maruf Momin', rcm:'Syful Azam'},
+  {code:'109',branch:'Gazipur',      bh:'Shaheb Ali',                 cl:'-',                        horb:'Khandoker Maruf Momin', rcm:'Syed Ashif Hossain'},
+  {code:'125',branch:'Mymensingh',   bh:'Md. Aminul Haque',           cl:'-',                        horb:'Khandoker Maruf Momin', rcm:'Partha Pratim Saha'},
+  {code:'113',branch:'Nandankanon',  bh:'Saiful Islam',               cl:'Md. Matiur Rahman',        horb:'Khandoker Maruf Momin', rcm:'Syful Azam'},
+  {code:'111',branch:'Savar',        bh:'Md. Qumruzzaman',            cl:'Md. Qumruzzaman',          horb:'Khandoker Maruf Momin', rcm:'Partha Pratim Saha'},
+  // Mohammad Samiul Alam (MSA)
+  {code:'106',branch:'Bogra',        bh:'Shagib Ahmed Khondoker',     cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'132',branch:'Dinajpur',     bh:'Md. Shabbir Rahman',         cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'505',branch:'Naogaon',      bh:'Md. Monoar Hossain',         cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'122',branch:'Natore',       bh:'Md. Abdul Mottalib Sarker',  cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'503',branch:'Pabna',        bh:'Md. Fazlul Karim',           cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'130',branch:'Rajshahi',     bh:'Monowar Hossain',            cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'126',branch:'Rangpur',      bh:'Mostofa-Al-Tahrim',          cl:'Khondoker Shagib Ahmed',   horb:'Mohammad Samiul Alam',  rcm:'Syed Ashif Hossain'},
+  {code:'121',branch:'Bhulta',       bh:'Sheikh Mashiur Rahman',      cl:'Md. Biazidur Rahman Sarker',horb:'Mohammad Samiul Alam', rcm:'Partha Pratim Saha'},
+  {code:'502',branch:'Brahmanbaria', bh:'Md. Yasin Miah',             cl:'Mosharaf Hossain',         horb:'Mohammad Samiul Alam',  rcm:'Syful Azam'},
+  {code:'115',branch:'Comilla',      bh:'Md. Mosharaf Hossain',       cl:'Mosharaf Hossain',         horb:'Mohammad Samiul Alam',  rcm:'Syful Azam'},
+  {code:'102',branch:'Dilkusha',     bh:'Md. Biazidur Rahman Sarker', cl:'Md. Biazidur Rahman Sarker',horb:'Mohammad Samiul Alam', rcm:'Nazrul Islam'},
+  {code:'124',branch:'Hobiganj',     bh:'Md. Abul Khair',             cl:'Mosharaf Hossain',         horb:'Mohammad Samiul Alam',  rcm:'Nazrul Islam'},
+  {code:'112',branch:'Narayangonj',  bh:'Md. Dalilur Rahman',         cl:'Md. Biazidur Rahman Sarker',horb:'Mohammad Samiul Alam', rcm:'Abdul Kabir'},
+  {code:'114',branch:'Narsingdi',    bh:'Md. Rattan Kazi',            cl:'Mosharaf Hossain',         horb:'Mohammad Samiul Alam',  rcm:'Partha Pratim Saha'},
+  {code:'108',branch:'Sylhet',       bh:'Md. Mizanur Rahman',         cl:'Mosharaf Hossain',         horb:'Mohammad Samiul Alam',  rcm:'Nazrul Islam'},
+];
+
+// HoRB summary info
+const HORBS = [
+  {name:'Ashaqur Rahman',      key:'ar', color:'var(--blue)',  badge:'b-blue',  pill:'p-ar', label:'AR Region'},
+  {name:'Khandoker Maruf Momin',key:'km',color:'var(--green)', badge:'b-green', pill:'p-km', label:'KMM Region'},
+  {name:'Mohammad Samiul Alam', key:'ms', color:'var(--amber)', badge:'b-amber', pill:'p-ms', label:'MSA Region'},
+];
+
+// Known HoRB names to exclude from data rows
+const HORB_NAMES = new Set(HORBS.map(h=>h.name.toLowerCase()));
+const SUMMARY_WORDS = new Set(['total','grand total','total sme']);
+
+function horbKey(name) {
+  const h = (name||'').toLowerCase();
+  if (h.includes('ashaqur')) return 'ar';
+  if (h.includes('maruf') || h.includes('khandoker')) return 'km';
+  if (h.includes('samiul')) return 'ms';
+  return '';
+}
+
+// FIX 1+2: improved branchLookup with Shatkhira alias and Bhola support
+function branchLookup(raw) {
+  if (!raw) return null;
+  let name = String(raw).trim().toLowerCase()
+    .replace(/^idlc\s*[-–]\s*/,'')
+    .replace(/\s*\([^)]*\)/g,'')  // strip all parentheticals
+    .trim();
+  // Alias: Shatkhira ↔ Satkhira
+  if (name === 'shatkhira') name = 'satkhira';
+  return ORG.find(o => {
+    let ob = o.branch.toLowerCase().replace(/\s*\([^)]*\)/g,'').trim();
+    if (ob === 'satkhira') ob = 'satkhira'; // canonical
+    return ob === name || name.includes(ob) || ob.includes(name);
+  }) || null;
+}
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+const S = {
+  theme:'light', mod:'overview', files:[],
+  data:{dishonor:null,isp_npl:null,settlement:null,collection:null,disbursement:null},
+  rf:'all'  // region filter
+};
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+document.getElementById('navDate').textContent = new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+document.getElementById('themeBtn').onclick = () => {
+  S.theme = S.theme==='light'?'dark':'light';
+  document.documentElement.setAttribute('data-theme', S.theme==='dark'?'dark':'');
+  document.getElementById('themeBtn').textContent = S.theme==='dark'?'☀️':'🌙';
+};
+const dz=document.getElementById('dropZone');
+['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('dragover')}));
+['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('dragover')}));
+dz.addEventListener('drop',ev=>handleFiles(ev.dataTransfer.files));
+
+// ═══════════════════════════════════════════════
+// FILE DETECTION
+// ═══════════════════════════════════════════════
+function detectType(wb) {
+  for (const sn of wb.SheetNames) {
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,range:0});
+    const j = raw.slice(0,5).flat().filter(Boolean).map(v=>String(v).toLowerCase().replace(/[\s\n\xa0]+/g,' ').trim()).join(' ');
+    if (j.includes('head of regional')||j.includes('cluster head')) return 'organogram';
+    if (j.includes('dishonor')||j.includes('honor/dishonor')) return 'dishonor';
+    if (j.includes('isp')&&j.includes('npl')) return 'isp_npl';
+    if (j.includes('settlement')&&(j.includes('achieved')||j.includes('projection'))) return 'settlement';
+    if ((j.includes('collection')&&j.includes('overdue'))||j.includes('collection ratio')) return 'collection';
+    if (j.includes('disbursement')&&(j.includes('projection')||j.includes('sanction'))) return 'disbursement';
+  }
+  return 'unknown';
+}
+const FTYPES={
+  dishonor:{l:'Dishonor',c:'ft-dis',i:'⚠️'},isp_npl:{l:'ISP/NPL',c:'ft-npl',i:'📊'},
+  settlement:{l:'Settlement',c:'ft-set',i:'🎯'},collection:{l:'Collection',c:'ft-col',i:'💰'},
+  disbursement:{l:'Disbursement',c:'ft-d2',i:'🏦'},organogram:{l:'Organogram',c:'ft-org',i:'🗂'},
+  unknown:{l:'Unknown',c:'ft-unk',i:'❓'},
+};
+function handleFiles(files) {
+  S.files=[];
+  document.getElementById('fileList').innerHTML='';
+  Array.from(files).forEach(f=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      const wb=XLSX.read(e.target.result,{type:'binary'});
+      S.files.push({name:f.name,type:detectType(wb),wb});
+      document.getElementById('fileList').innerHTML=S.files.map(f=>{
+        const t=FTYPES[f.type];
+        return `<div class="frow"><span>${t.i}</span><span style="flex:1;font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><span class="ftag ${t.c}">${t.l}</span></div>`;
+      }).join('');
+    };
+    r.readAsBinaryString(f);
+  });
+}
+function processFiles() {
+  let n=0;
+  S.files.forEach(f=>{
+    if (f.type==='unknown'||f.type==='organogram') return;
+    try{S.data[f.type]=parseFile(f.type,f.wb);n++;}catch(e){console.error(f.name,e)}
+  });
+  closeModal(); updateSidebar();
+  if(n>0){document.getElementById('statusDot').style.display='block';toast(`✓ Loaded ${n} file${n>1?'s':''}`);goTo('overview');}
+  else toast('No recognisable data files found');
+}
+
+// ═══════════════════════════════════════════════
+// PARSERS  — all bugs fixed
+// ═══════════════════════════════════════════════
+function parseFile(t,wb){
+  return {dishonor:parseDishonor,isp_npl:parseISPNPL,settlement:parseSettlement,collection:parseCollection,disbursement:parseDisbursement}[t](wb);
+}
+
+function parseDishonor(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  // FIX 4: exclude HoRB-name rows and Total rows
+  const branches=raw.filter(r=>{
+    if (!r[0]||typeof r[0]!=='string'||typeof r[1]!=='number') return false;
+    const n=r[0].trim().toLowerCase();
+    return !HORB_NAMES.has(n) && !SUMMARY_WORDS.has(n);
+  }).map(r=>({
+    branch:r[0].trim(),
+    emi_due:r[1]||0, dishonors:r[2]||0,
+    dis_pct:r[3]||0,
+    // FIX 5: dis_pct_last may be string '-' for new branches
+    dis_pct_last: typeof r[4]==='number'?r[4]:null,
+    no_coll:r[5]||0,
+    due_amt:(r[6]||0)/1e7, collected:(r[7]||0)/1e7,
+    coll_pct:r[8]||0,
+    org:branchLookup(r[0]),
+  }));
+  return {
+    branches,
+    totDue:branches.reduce((s,b)=>s+b.emi_due,0),
+    totDishonor:branches.reduce((s,b)=>s+b.dishonors,0),
+    totNoColl:branches.reduce((s,b)=>s+b.no_coll,0),
+    avgCollPct:branches.length?branches.reduce((s,b)=>s+b.coll_pct,0)/branches.length:0,
+  };
+}
+
+function parseISPNPL(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  const hi=raw.findIndex(r=>r.some(v=>v&&String(v).includes('ISP Budget')));
+  if(hi<0) return null;
+  // grandRow: search full raw, not just after header
+  const gr=raw.find(r=>r[0]&&String(r[0]).toLowerCase().includes('grand'));
+  const rows=raw.slice(hi+1).filter(r=>r[0]&&typeof r[0]==='string'&&r[0].trim()&&!String(r[0]).toLowerCase().includes('grand'));
+  const teams=rows.map(r=>({
+    name:String(r[0]).trim(),
+    ispBudget:r[1]||0,ispJan:r[2]||0,ispProjFeb:r[3]||0,
+    ispDecreased:r[7]||0,ispCurr:r[8]||0,ispDiff:r[9]||0,
+    nplJan:r[10]||0,nplPctJan:r[11]||0,
+    nplProjFeb:r[14]||0,nplCurr:r[16]||0,nplPctCurr:r[17]||0,
+    portfolio:r[18]||0,nplDiff:r[19]||0,
+    horb:(()=>{
+      const n=String(r[0]||'').toLowerCase();
+      if(n.includes('ashaqur')) return 'Ashaqur Rahman';
+      if(n.includes('maruf')||n.includes('khandoker')) return 'Khandoker Maruf Momin';
+      if(n.includes('samiul')) return 'Mohammad Samiul Alam';
+      return null;
+    })(),
+  }));
+  const g=gr||[];
+  // FIX 6: portfolio stored in Lakh in file — divide by 100 for Crore at display time
+  return {teams,grand:{ispBudget:g[1]||0,ispJan:g[2]||0,ispCurr:g[8]||0,nplJan:g[10]||0,nplPctJan:g[11]||0,nplCurr:g[16]||0,nplPctCurr:g[17]||0,portfolio:g[18]||0,nplDiff:g[19]||0}};
+}
+
+function parseSettlement(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  const hi=raw.findIndex(r=>r.some(v=>v&&String(v).toLowerCase().includes('branch')));
+  const tr=raw.find(r=>typeof r[1]==='number'&&!r[0]);
+  const rows=raw.slice(hi+1).filter(r=>r[0]&&typeof r[0]==='string'&&r[0].trim());
+  return {
+    teams:rows.map(r=>({
+      name:String(r[0]).trim(),
+      proj_isp:r[1]||0,proj_ac:r[2]||0,proj_npl:r[3]||0,proj_npl_ac:r[4]||0,
+      ach_isp:r[5]||0,ach_ac:r[6]||0,ach_npl:r[7]||0,ach_npl_ac:r[8]||0,
+      yet_isp:r[9]||0,yet_ac:r[10]||0,yet_npl:r[11]||0,yet_npl_ac:r[12]||0,
+    })),
+    totals:{proj_isp:(tr||[])[1]||0,proj_npl:(tr||[])[3]||0,ach_isp:(tr||[])[5]||0,ach_npl:(tr||[])[7]||0,yet_isp:(tr||[])[9]||0,yet_npl:(tr||[])[11]||0},
+  };
+}
+
+function parseCollection(wb) {
+  const out={};
+  wb.SheetNames.forEach(sn=>{
+    const raw=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});
+    const key=sn.toLowerCase().replace(/[^a-z]/g,'_');
+    out[key]=raw.filter(r=>{
+      if(!r[0]||typeof r[0]!=='string'||typeof r[3]!=='number') return false;
+      const n=r[0].trim().toLowerCase();
+      return !HORB_NAMES.has(n)&&!SUMMARY_WORDS.has(n)&&!['branch','rm','stm','sme','bdm'].some(k=>n.startsWith(k));
+    }).map(r=>({
+      name:r[0].trim(),
+      od_amt:r[1]||0,od_coll:r[2]||0,od_ratio:r[3]||0,
+      curr_due:r[4]||0,curr_coll:r[5]||0,curr_ratio:r[6]||0,
+      total_due:r[7]||0,total_coll:r[8]||0,overall_ratio:r[9]||0,
+      last_day:r[11]||0,amt_needed:r[12]||0,
+      org:branchLookup(r[0]),
+    }));
+  });
+  return out;
+}
+
+function parseDisbursement(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  const hi=raw.findIndex(r=>r.some(v=>v&&String(v).toLowerCase().includes('branch')));
+  // FIX 3: exclude HoRB names, cluster/team subtotals (contain _), and Total rows
+  return raw.slice(hi+1).filter(r=>{
+    if(!r[1]||typeof r[2]!=='number') return false;
+    const n=String(r[1]).trim().toLowerCase();
+    return !n.includes('_')&&!HORB_NAMES.has(n)&&!SUMMARY_WORDS.has(n)&&n!=='no ch';
+  }).map(r=>({
+    name:String(r[1]).trim(),proj:r[2]||0,disb_ac:r[3]||0,disb_amt:r[4]||0,
+    nd_pct:r[5]||0,sanc_ac:r[6]||0,sanc_amt:r[7]||0,prosp_ac:r[8]||0,prosp_amt:r[9]||0,
+    org:branchLookup(r[1]),
+  }));
+}
+
+// ═══════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════
+function pct(v,d=1){return isNaN(v)?'—':(v*100).toFixed(d)+'%'}
+function n2(v){return Number(v||0).toFixed(2)}
+function n1(v){return Number(v||0).toFixed(1)}
+function n0(v){return Number(v||0).toFixed(0)}
+function pb(p,col){
+  const w=Math.min(100,Math.max(0,(p||0)*100));
+  const c=col||(p>=.9?'var(--green)':p>=.75?'var(--amber)':'var(--red)');
+  return `<div class="pw"><div class="pb"><div class="pf" style="width:${w}%;background:${c}"></div></div><span class="pp">${pct(p)}</span></div>`;
+}
+function rbadge(key,sm){
+  if(!key) return `<span class="badge b-grey">${sm?'—':'—'}</span>`;
+  const m={ar:['b-blue','AR'],km:['b-green','KMM'],ms:['b-amber','MSA']};
+  return `<span class="badge ${m[key][0]}" style="font-size:9px">${m[key][1]}</span>`;
+}
+function rkey(name){return horbKey(name)}
+
+let charts={};
+function killCharts(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={};}
+function mkChart(id,cfg){
+  const el=document.getElementById(id);if(!el)return;
+  if(charts[id])charts[id].destroy();
+  charts[id]=new Chart(el.getContext('2d'),cfg);
+}
+function gc(){
+  const dk=document.documentElement.getAttribute('data-theme')==='dark';
+  return {
+    grid:dk?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.06)',
+    txt:dk?'#6a6460':'#8a8480',
+    red:dk?'#e8304a':'#c8102e',grn:dk?'#22c074':'#0e7c4a',
+    amb:dk?'#f0a050':'#b55a00',blu:dk?'#4a9ef0':'#1a56a0',
+    rB:dk?'rgba(232,48,74,0.15)':'rgba(200,16,46,0.1)',
+    gB:dk?'rgba(34,192,116,0.15)':'rgba(14,124,74,0.1)',
+    aB:dk?'rgba(240,160,80,0.15)':'rgba(181,90,0,0.1)',
+    bB:dk?'rgba(74,158,240,0.15)':'rgba(26,86,160,0.1)',
+  };
+}
+function cd(){
+  const c=gc();
+  return {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}},
+            y:{grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}}}};
+}
+function leg(){const c=gc();return{display:true,labels:{font:{family:'DM Mono',size:10},color:c.txt}};}
+
+function pills(rerender){
+  const active=S.rf;
+  return `<div class="region-pills">
+    ${[['all','All Regions','p-all'],['ar','Ashaqur Rahman','p-ar'],['km','Khandoker Maruf Momin','p-km'],['ms','Mohammad Samiul Alam','p-ms']].map(([k,l,p])=>
+      `<div class="region-pill ${p} ${active===k?'active':''}" onclick="S.rf='${k}';${rerender}">${l}</div>`
+    ).join('')}
+  </div>`;
+}
+
+function applyFilter(arr){
+  if(S.rf==='all') return arr;
+  return arr.filter(r=>r.org&&horbKey(r.org.horb)===S.rf);
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function goTo(mod){
+  S.mod=mod;
+  document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
+  const el=document.getElementById('nav-'+mod);if(el)el.classList.add('active');
+  killCharts();
+  document.getElementById('mc').innerHTML='';
+  if(!Object.values(S.data).some(v=>v)){renderLanding();return;}
+  ({overview:rOverview,regions:rRegions,portfolio:rPortfolio,
+    collection:rCollection,dishonor:rDishonor,disbursement:rDisbursement,
+    settlement:rSettlement,chase:rChase})[mod]();
+}
+
+// ═══════════════════════════════════════════════
+// LANDING
+// ═══════════════════════════════════════════════
+function renderLanding(){
+  document.getElementById('mc').innerHTML=`<div class="landing">
+    <div style="font-size:44px;opacity:.3">📋</div>
+    <div style="font-size:22px;font-weight:600;color:var(--text)">SME Portfolio Review Tool</div>
+    <div style="font-size:14px;color:var(--text2);max-width:420px;line-height:1.6">Load your weekly SPRT Excel files. Auto-detects file types. Regional hierarchy is built-in and up to date.</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center">
+      <div class="step-card"><div class="step-num">01</div><div class="step-text">Click "Load Files" top-right</div></div>
+      <div class="step-card"><div class="step-num">02</div><div class="step-text">Select your SPRT Excel files</div></div>
+      <div class="step-card"><div class="step-num">03</div><div class="step-text">Navigate via the sidebar</div></div>
+    </div>
+    <button class="load-btn" onclick="openLoadModal()" style="font-size:14px;height:40px;padding:0 22px">📂 Load Files to Begin</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════
+function rOverview(){
+  const d=S.data,c=gc();
+  let kpis=[];
+  if(d.isp_npl?.grand){
+    const g=d.isp_npl.grand;
+    kpis.push({l:'Total Portfolio',v:'৳'+n0(g.portfolio/100)+'Cr',s:'Loan book',a:'a-blue'});
+    kpis.push({l:'NPL %',v:pct(g.nplPctCurr,2),s:`Jan: ${pct(g.nplPctJan,2)} <span class="kpi-delta ${g.nplPctCurr>g.nplPctJan?'up':'down'}">${g.nplPctCurr>g.nplPctJan?'▲':'▼'}${Math.abs((g.nplPctCurr-g.nplPctJan)*100).toFixed(2)}pp</span>`,a:g.nplPctCurr>.08?'a-red':g.nplPctCurr>.06?'a-amber':'a-green'});
+    kpis.push({l:'NPL Amount',v:'৳'+n1(g.nplCurr)+'Cr',s:'Jan: ৳'+n1(g.nplJan)+'Cr',a:'a-amber'});
+    kpis.push({l:'ISP Current',v:'৳'+n1(g.ispCurr)+'Cr',s:'Jan: ৳'+n1(g.ispJan)+'Cr',a:'a-red'});
+  }
+  if(d.collection){
+    const all=Object.values(d.collection).flat().filter(r=>r.curr_due>.5);
+    const avg=all.reduce((s,b)=>s+b.curr_ratio,0)/(all.length||1);
+    kpis.push({l:'Avg Collection',v:pct(avg),s:'Current month due',a:avg>.9?'a-green':avg>.8?'a-amber':'a-red'});
+  }
+  if(d.dishonor) kpis.push({l:'Dishonor Rate',v:pct(d.dishonor.totDishonor/d.dishonor.totDue),s:`${d.dishonor.totNoColl} zero-coll accts`,a:'a-red'});
+  if(d.disbursement){
+    const br=d.disbursement;const tP=br.reduce((s,b)=>s+b.proj,0),tD=br.reduce((s,b)=>s+b.disb_amt,0);
+    kpis.push({l:'Disbursement MTD',v:'৳'+n0(tD)+'Cr',s:`${pct(tD/tP)} of ৳${n0(tP)}Cr`,a:tD/tP>.7?'a-green':'a-amber'});
+  }
+  if(d.settlement){
+    const t=d.settlement.totals;
+    kpis.push({l:'Settlement ISP',v:'৳'+n2(t.ach_isp)+'Cr',s:`${pct(t.ach_isp/t.proj_isp)} of proj.`,a:t.ach_isp/t.proj_isp>.5?'a-amber':'a-red'});
+  }
+
+  // FIX 8: Region cards use team.horb directly
+  const rcards=HORBS.map(h=>{
+    const brs=ORG.filter(o=>o.horb===h.name);
+    const team=d.isp_npl?.teams.find(t=>t.horb===h.name);
+    const collBrs=d.collection?Object.values(d.collection).flat().filter(r=>r.org?.horb===h.name&&r.curr_due>.1):[];
+    const avgC=collBrs.length?collBrs.reduce((s,b)=>s+b.curr_ratio,0)/collBrs.length:null;
+    return `<div class="region-card ${h.key}" onclick="S.rf='${h.key}';goTo('regions')">
+      <div class="region-card-name">${h.name.split(' ').slice(-1)[0]}<span class="badge ${h.badge}" style="font-size:9px">${h.key.toUpperCase()}</span></div>
+      <div class="region-metrics">
+        <div><div class="rm-val">${brs.length}</div><div class="rm-lbl">Branches</div></div>
+        <div><div class="rm-val" style="color:${team&&team.nplPctCurr>.08?'var(--red)':'var(--text)'}">${team?pct(team.nplPctCurr,2):'—'}</div><div class="rm-lbl">NPL %</div></div>
+        <div><div class="rm-val">${team?'৳'+n2(team.ispCurr)+'Cr':'—'}</div><div class="rm-lbl">ISP</div></div>
+        <div><div class="rm-val" style="color:${avgC!==null?(avgC<.8?'var(--red)':avgC<.9?'var(--amber)':'var(--green)'):'var(--text)'}">${avgC!==null?pct(avgC):'—'}</div><div class="rm-lbl">Avg Coll.</div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Portfolio Overview</div><div class="section-meta">SME Banking · SPRT Weekly Review</div></div></div>
+    <div class="kpi-grid kpi-grid-auto" style="margin-bottom:20px">${kpis.map(k=>`<div class="kpi-card ${k.a}"><div class="kpi-label">${k.l}</div><div class="kpi-value">${k.v}</div><div class="kpi-sub">${k.s}</div></div>`).join('')}</div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><span class="card-title">Regional Performance Snapshot</span><span style="font-size:11px;color:var(--text3);font-family:var(--mono)">Click to drill into region</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px">${rcards}</div>
+    </div>
+    ${d.isp_npl?`<div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">ISP vs NPL — by HoRB (৳ Crore)</div><div style="height:200px"><canvas id="ov1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">NPL % — Current vs Jan End</div><div style="height:200px"><canvas id="ov2"></canvas></div></div>
+    </div>`:''}
+    ${d.collection&&d.dishonor?`<div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">Collection Ratio — Top & Bottom 6 Branches</div><div style="height:200px"><canvas id="ov3"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Dishonor Rate by Branch</div><div style="height:200px"><canvas id="ov4"></canvas></div></div>
+    </div>`:''}`;
+
+  setTimeout(()=>{
+    const c=gc();
+    if(d.isp_npl){
+      const t=d.isp_npl.teams;
+      mkChart('ov1',{type:'bar',data:{labels:t.map(x=>x.name.split(' ').pop()),datasets:[
+        {label:'ISP',data:t.map(x=>+n2(x.ispCurr)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:4},
+        {label:'NPL',data:t.map(x=>+n2(x.nplCurr)),backgroundColor:c.aB,borderColor:c.amb,borderWidth:1.5,borderRadius:4},
+      ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+      mkChart('ov2',{type:'bar',data:{labels:t.map(x=>x.name.split(' ').pop()),datasets:[
+        {label:'NPL% Jan',data:t.map(x=>+(x.nplPctJan*100).toFixed(2)),backgroundColor:c.bB,borderColor:c.blu,borderWidth:1.5,borderRadius:4},
+        {label:'NPL% Now',data:t.map(x=>+(x.nplPctCurr*100).toFixed(2)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:4},
+      ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+    }
+    if(d.collection){
+      const all=Object.values(d.collection).flat().filter(b=>b.curr_due>.5);
+      const sorted=[...all].sort((a,b)=>b.curr_ratio-a.curr_ratio);
+      const disp=[...sorted.slice(0,6),...sorted.slice(-6).reverse()];
+      mkChart('ov3',{type:'bar',data:{labels:disp.map(b=>b.name.length>14?b.name.slice(0,14)+'…':b.name),datasets:[{
+        data:disp.map(b=>+(b.curr_ratio*100).toFixed(1)),
+        backgroundColor:disp.map((_,i)=>i<6?c.gB:c.rB),borderColor:disp.map((_,i)=>i<6?c.grn:c.red),borderWidth:1.5,borderRadius:4,
+      }]},options:{...cd(),indexAxis:'y',responsive:true,maintainAspectRatio:false}});
+    }
+    if(d.dishonor){
+      const br=d.dishonor.branches.slice(0,12);
+      mkChart('ov4',{type:'bar',data:{labels:br.map(b=>b.branch.length>12?b.branch.slice(0,12)+'…':b.branch),datasets:[
+        {label:'Dishonor%',data:br.map(b=>+(b.dis_pct*100).toFixed(1)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:4},
+        {label:'Collected%',data:br.map(b=>+(b.coll_pct*100).toFixed(1)),type:'line',borderColor:c.grn,backgroundColor:'transparent',borderWidth:2,pointRadius:3,pointBackgroundColor:c.grn},
+      ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+    }
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// REGIONAL VIEW — FIX 7: uses branchLookup() everywhere
+// ═══════════════════════════════════════════════
+function rRegions(){
+  const d=S.data;
+  const showHORBs=S.rf==='all'?HORBS:HORBS.filter(h=>h.key===S.rf);
+
+  // Unified branch data aggregator using branchLookup
+  function branchData(branchName){
+    const coll=d.collection?Object.values(d.collection).flat().find(r=>r.name.toLowerCase().replace(/\s*\([^)]*\)/g,'').trim()===branchName.toLowerCase().replace(/\s*\([^)]*\)/g,'').trim()||branchLookup(r.name)?.branch===branchName):null;
+    const dis=d.dishonor?.branches.find(b=>{const bl=branchLookup(b.branch);return bl?.branch===branchName||b.branch.toLowerCase().includes(branchName.toLowerCase());});
+    const disb=d.disbursement?.find(r=>{const bl=branchLookup(r.name);return bl?.branch===branchName||r.name.toLowerCase().includes(branchName.toLowerCase());});
+    return {coll,dis,disb};
+  }
+
+  let html=`<div class="section-header"><div><div class="section-title">Regional View</div><div class="section-meta">HoRB → Cluster → Branch → Performance</div></div></div>
+    ${pills("goTo('regions')")}`;
+
+  showHORBs.forEach(h=>{
+    const brs=ORG.filter(o=>o.horb===h.name);
+    // FIX 8: use team.horb for ISP/settlement lookup
+    const ispTeam=d.isp_npl?.teams.find(t=>t.horb===h.name);
+    const setTeam=d.settlement?.teams.find(t=>{
+      const n=t.name.toLowerCase();
+      return n.includes(h.name.split(' ').pop().toLowerCase())||HORBS.find(x=>x.name===h.name&&(n.includes(x.key)));
+    });
+
+    html+=`<div class="card" style="margin-bottom:20px">
+      <div class="card-header" style="border-left:4px solid ${h.color}">
+        <div>
+          <div class="card-title" style="font-size:14px">${h.name}</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:2px;font-family:var(--mono)">${h.label} · ${brs.length} branches</div>
+        </div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-left:auto">
+          ${ispTeam?`<div style="text-align:right"><div class="rm-val" style="color:${ispTeam.nplPctCurr>.08?'var(--red)':'var(--text)'}">${pct(ispTeam.nplPctCurr,2)}</div><div class="rm-lbl">NPL %</div></div>
+            <div style="text-align:right"><div class="rm-val">৳${n2(ispTeam.ispCurr)}Cr</div><div class="rm-lbl">ISP</div></div>
+            <div style="text-align:right"><div class="rm-val">৳${n0(ispTeam.portfolio/100)}Cr</div><div class="rm-lbl">Portfolio</div></div>`:''}
+          ${setTeam?`<div style="text-align:right"><div class="rm-val" style="color:${setTeam.proj_isp&&setTeam.ach_isp/setTeam.proj_isp<.3?'var(--red)':'var(--green)'}">${setTeam.proj_isp?pct(setTeam.ach_isp/setTeam.proj_isp):'0%'}</div><div class="rm-lbl">Settlement</div></div>`:''}
+        </div>
+      </div>
+      <div class="card-body">
+        <table class="data-table">
+          <thead><tr>
+            <th>Branch</th><th>Branch Head</th><th>Cluster</th><th>RCM</th>
+            <th class="r">Collection%</th><th class="r">OD%</th>
+            <th class="r">Dishonor%</th><th class="r">Zero-Coll</th>
+            <th class="r">Disbursed</th><th class="r">ND%</th><th>Health</th>
+          </tr></thead>
+          <tbody>
+            ${brs.map(br=>{
+              const {coll,dis,disb}=branchData(br.branch);
+              const cp=coll?.curr_ratio??null;
+              const dp=dis?.dis_pct??null;
+              const np=disb?.nd_pct??null;
+              const flags=(cp!==null&&cp<.8?1:0)+(dp!==null&&dp>.5?1:0)+(np!==null&&np<.5?1:0);
+              const health=flags>=2?'<span class="badge b-red">Alert</span>':flags===1?'<span class="badge b-amber">Watch</span>':(cp!==null||dp!==null)?'<span class="badge b-green">OK</span>':'<span class="badge b-grey">—</span>';
+              return `<tr>
+                <td class="nm">${br.branch}</td>
+                <td style="font-size:11px">${br.bh}</td>
+                <td style="font-size:11px;color:var(--text3)">${br.cl==='-'?'—':br.cl.split(' ').slice(-2).join(' ')}</td>
+                <td style="font-size:11px;color:var(--text3)">${br.rcm.split(' ').slice(-2).join(' ')}</td>
+                <td class="r">${cp!==null?pb(cp):'—'}</td>
+                <td class="r mn">${coll&&coll.od_amt>.1?pct(typeof coll.od_ratio==='number'?coll.od_ratio:0):'—'}</td>
+                <td class="r"><span class="badge ${dp!==null?(dp>.5?'b-red':dp>.4?'b-amber':'b-green'):'b-grey'}">${dp!==null?pct(dp):'—'}</span></td>
+                <td class="r mn">${dis?dis.no_coll:'—'}</td>
+                <td class="r mn">${disb?'৳'+n2(disb.disb_amt)+'Cr':'—'}</td>
+                <td class="r">${np!==null?pb(np):'—'}</td>
+                <td>${health}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+  });
+  document.getElementById('mc').innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════
+// PORTFOLIO HEALTH
+// ═══════════════════════════════════════════════
+function rPortfolio(){
+  const d=S.data.isp_npl;
+  if(!d){document.getElementById('mc').innerHTML=empty('ISP/NPL file not loaded');return;}
+  const g=d.grand;
+
+  const filtered=d.teams.filter(t=>S.rf==='all'||horbKey(t.horb)===S.rf);
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Portfolio Health — ISP & NPL</div><div class="section-meta">vs Budget · vs Projection · by Team</div></div></div>
+    ${pills("goTo('portfolio')")}
+    <div class="kpi-grid kpi-grid-4">
+      <div class="kpi-card a-blue"><div class="kpi-label">Portfolio</div><div class="kpi-value">৳${n0(g.portfolio/100)}Cr</div><div class="kpi-sub">Total loan book</div></div>
+      <div class="kpi-card ${g.nplPctCurr>.08?'a-red':g.nplPctCurr>.06?'a-amber':'a-green'}"><div class="kpi-label">NPL %</div><div class="kpi-value">${pct(g.nplPctCurr,2)}</div><div class="kpi-sub">Jan: ${pct(g.nplPctJan,2)} <span class="kpi-delta ${g.nplPctCurr>g.nplPctJan?'up':'down'}">${g.nplPctCurr>g.nplPctJan?'▲':'▼'}${Math.abs((g.nplPctCurr-g.nplPctJan)*100).toFixed(2)}pp</span></div></div>
+      <div class="kpi-card a-amber"><div class="kpi-label">NPL Amount</div><div class="kpi-value">৳${n1(g.nplCurr)}Cr</div><div class="kpi-sub">Jan: ৳${n1(g.nplJan)}Cr</div></div>
+      <div class="kpi-card a-red"><div class="kpi-label">ISP Current</div><div class="kpi-value">৳${n1(g.ispCurr)}Cr</div><div class="kpi-sub">Jan: ৳${n1(g.ispJan)}Cr</div></div>
+    </div>
+    <div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">ISP — Budget vs Jan vs Current</div><div style="height:230px"><canvas id="ph1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">NPL % — Jan vs Current</div><div style="height:230px"><canvas id="ph2"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-header"><span class="card-title">Team-wise Detail</span></div>
+    <div class="card-body"><table class="data-table"><thead><tr>
+      <th>HoRB / Team</th><th>Region</th><th class="r">ISP Budget</th><th class="r">ISP Jan</th><th class="r">ISP Now</th><th class="r">Diff</th>
+      <th class="r">Portfolio</th><th class="r">NPL Jan</th><th class="r">NPL Now</th><th class="r">NPL %</th><th>Status</th>
+    </tr></thead><tbody>
+    ${filtered.map(t=>`<tr>
+      <td class="nm">${t.name}</td>
+      <td>${rbadge(horbKey(t.horb))}</td>
+      <td class="r mn">${n2(t.ispBudget)}</td><td class="r mn">${n2(t.ispJan)}</td><td class="r mn">${n2(t.ispCurr)}</td>
+      <td class="r mn"><span class="kpi-delta ${t.ispDiff>0?'neutral':'down'}">${t.ispDiff>0?'+':''}${n2(t.ispDiff)}</span></td>
+      <td class="r mn">${n0(t.portfolio/100)}</td>
+      <td class="r mn">${n2(t.nplJan)}</td><td class="r mn">${n2(t.nplCurr)}</td>
+      <td class="r mn"><span class="badge ${t.nplPctCurr>.1?'b-red':t.nplPctCurr>.07?'b-amber':'b-green'}">${pct(t.nplPctCurr,2)}</span></td>
+      <td>${t.nplPctCurr>.1?'<span class="badge b-red">High</span>':t.nplPctCurr>.07?'<span class="badge b-amber">Watch</span>':'<span class="badge b-green">OK</span>'}</td>
+    </tr>`).join('')}
+    </tbody></table></div></div>`;
+
+  setTimeout(()=>{
+    const c=gc();
+    mkChart('ph1',{type:'bar',data:{labels:filtered.map(t=>t.name.split(' ').pop()),datasets:[
+      {label:'Budget',data:filtered.map(t=>+n2(t.ispBudget)),backgroundColor:'rgba(0,0,0,0.04)',borderColor:c.txt,borderWidth:1,borderRadius:3},
+      {label:'Jan',data:filtered.map(t=>+n2(t.ispJan)),backgroundColor:c.bB,borderColor:c.blu,borderWidth:1.5,borderRadius:3},
+      {label:'Now',data:filtered.map(t=>+n2(t.ispCurr)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:3},
+    ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+    mkChart('ph2',{type:'bar',data:{labels:filtered.map(t=>t.name.split(' ').pop()),datasets:[
+      {label:'NPL% Jan',data:filtered.map(t=>+(t.nplPctJan*100).toFixed(2)),backgroundColor:c.bB,borderColor:c.blu,borderWidth:1.5,borderRadius:3},
+      {label:'NPL% Now',data:filtered.map(t=>+(t.nplPctCurr*100).toFixed(2)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:3},
+    ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// COLLECTION
+// ═══════════════════════════════════════════════
+function rCollection(){
+  const d=S.data.collection;
+  if(!d){document.getElementById('mc').innerHTML=empty('Collection file not loaded');return;}
+  const keys=Object.keys(d);
+  const TLABELS={branch_wise_summary:'Branch',rm_wise_summary:'RM',bdm_wise_summary:'BDM',stm_wise_collection:'STM',rm__sam__wise_collection:'RM-SAM'};
+
+  function table(key){
+    const rows=applyFilter(d[key]||[]).filter(r=>r.curr_due>.1).sort((a,b)=>b.curr_ratio-a.curr_ratio);
+    return `<table class="data-table"><thead><tr>
+      <th>Name</th><th>Region</th><th class="r">OD Amt</th><th class="r">OD Coll</th><th class="r">OD%</th>
+      <th class="r">Curr Due</th><th class="r">Curr Coll</th><th class="r">Collection%</th><th class="r">Overall%</th><th class="r">Needed</th>
+    </tr></thead><tbody>
+    ${rows.map(r=>`<tr>
+      <td class="nm">${r.name}</td>
+      <td>${rbadge(r.org?horbKey(r.org.horb):'')}</td>
+      <td class="r mn">${n2(r.od_amt)}</td><td class="r mn">${n2(r.od_coll)}</td>
+      <td class="r mn">${typeof r.od_ratio==='number'?pct(r.od_ratio):'—'}</td>
+      <td class="r mn">${n2(r.curr_due)}</td><td class="r mn">${n2(r.curr_coll)}</td>
+      <td class="r">${pb(r.curr_ratio)}</td>
+      <td class="r"><span class="badge ${r.overall_ratio>=.9?'b-green':r.overall_ratio>=.75?'b-amber':'b-red'}">${pct(r.overall_ratio)}</span></td>
+      <td class="r mn">${n2(r.amt_needed)}</td>
+    </tr>`).join('')}
+    </tbody></table>`;
+  }
+
+  const allBr=applyFilter(d[keys[0]]||[]).filter(r=>r.curr_due>.1);
+  const avg=allBr.reduce((s,b)=>s+b.curr_ratio,0)/(allBr.length||1);
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Collection vs Dues</div><div class="section-meta">Branch · RM · BDM · STM · SAM</div></div></div>
+    ${pills("goTo('collection')")}
+    <div class="kpi-grid kpi-grid-4">
+      <div class="kpi-card a-blue"><div class="kpi-label">Total Current Due</div><div class="kpi-value">৳${n0(allBr.reduce((s,b)=>s+b.curr_due,0))}Cr</div><div class="kpi-sub">${allBr.length} rows</div></div>
+      <div class="kpi-card ${avg>=.9?'a-green':avg>=.8?'a-amber':'a-red'}"><div class="kpi-label">Avg Collection</div><div class="kpi-value">${pct(avg)}</div><div class="kpi-sub">Current month due</div></div>
+      <div class="kpi-card a-amber"><div class="kpi-label">Amount Needed</div><div class="kpi-value">৳${n0(allBr.reduce((s,b)=>s+b.amt_needed,0))}Cr</div><div class="kpi-sub">To reach 100%</div></div>
+      <div class="kpi-card a-red"><div class="kpi-label">Below 80%</div><div class="kpi-value">${allBr.filter(b=>b.curr_ratio<.8).length}</div><div class="kpi-sub">Branches need chase</div></div>
+    </div>
+    <div class="tab-bar" id="ctabs">${keys.map(k=>`<div class="tab ${k===keys[0]?'active':''}" onclick="selCollTab('${k}')" id="ctab-${k}">${TLABELS[k]||k}</div>`).join('')}</div>
+    <div class="card"><div class="card-body" id="ctbody">${table(keys[0])}</div></div>`;
+
+  window.selCollTab=k=>{
+    document.querySelectorAll('#ctabs .tab').forEach(t=>t.classList.remove('active'));
+    document.getElementById('ctab-'+k).classList.add('active');
+    document.getElementById('ctbody').innerHTML=table(k);
+  };
+}
+
+// ═══════════════════════════════════════════════
+// DISHONOR
+// ═══════════════════════════════════════════════
+function rDishonor(){
+  const d=S.data.dishonor;
+  if(!d){document.getElementById('mc').innerHTML=empty('Dishonor file not loaded');return;}
+  const branches=applyFilter(d.branches);
+  const tDue=branches.reduce((s,b)=>s+b.emi_due,0);
+  const tDis=branches.reduce((s,b)=>s+b.dishonors,0);
+  const tNC=branches.reduce((s,b)=>s+b.no_coll,0);
+  const avgC=branches.length?branches.reduce((s,b)=>s+b.coll_pct,0)/branches.length:0;
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Dishonor Analysis</div><div class="section-meta">Branch-wise · Recovery Tracking</div></div></div>
+    ${pills("goTo('dishonor')")}
+    <div class="kpi-grid kpi-grid-4">
+      <div class="kpi-card a-red"><div class="kpi-label">EMI Due</div><div class="kpi-value">${tDue.toLocaleString()}</div><div class="kpi-sub">Accounts in cycle</div></div>
+      <div class="kpi-card a-red"><div class="kpi-label">Dishonors</div><div class="kpi-value">${tDis.toLocaleString()}</div><div class="kpi-sub">${tDue?pct(tDis/tDue):'0%'} rate</div></div>
+      <div class="kpi-card a-amber"><div class="kpi-label">Zero Collection</div><div class="kpi-value">${tNC}</div><div class="kpi-sub">No recovery at all</div></div>
+      <div class="kpi-card a-green"><div class="kpi-label">Avg Recovery</div><div class="kpi-value">${pct(avgC)}</div><div class="kpi-sub">From dishonored accts</div></div>
+    </div>
+    <div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">Dishonor Rate — Current vs Last Month</div><div style="height:260px"><canvas id="dh1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Recovery % from Dishonored Accounts</div><div style="height:260px"><canvas id="dh2"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Branch Detail</span>
+        <div class="search-bar"><span style="color:var(--text3)">🔍</span><input id="dsrch" placeholder="Filter branch…" oninput="document.querySelectorAll('#dtbody tr').forEach(r=>r.style.display=r.children[0].textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none')"></div>
+      </div>
+      <div class="card-body"><table class="data-table"><thead><tr>
+        <th>Branch</th><th>Region</th><th class="r">EMI Due</th><th class="r">Dishonors</th>
+        <th class="r">Dishonor%</th><th class="r">Last Month%</th><th>Trend</th>
+        <th class="r">Zero-Coll</th><th class="r">Due ৳Cr</th><th class="r">Collected ৳Cr</th><th class="r">Recovery%</th>
+      </tr></thead><tbody id="dtbody">
+        ${branches.map(b=>{
+          const rk=b.org?horbKey(b.org.horb):'';
+          const trend=b.dis_pct_last!==null?(b.dis_pct<b.dis_pct_last?'<span class="badge b-green">▼ Better</span>':'<span class="badge b-red">▲ Worse</span>'):'<span class="badge b-grey">New</span>';
+          return `<tr>
+            <td class="nm">${b.branch}</td><td>${rbadge(rk)}</td>
+            <td class="r mn">${b.emi_due}</td><td class="r mn">${b.dishonors}</td>
+            <td class="r"><span class="badge ${b.dis_pct>.5?'b-red':b.dis_pct>.4?'b-amber':'b-green'}">${pct(b.dis_pct)}</span></td>
+            <td class="r mn">${b.dis_pct_last!==null?pct(b.dis_pct_last):'—'}</td>
+            <td>${trend}</td>
+            <td class="r mn">${b.no_coll}</td>
+            <td class="r mn">${n2(b.due_amt)}</td><td class="r mn">${n2(b.collected)}</td>
+            <td class="r">${pb(b.coll_pct)}</td>
+          </tr>`;
+        }).join('')}
+      </tbody></table></div>
+    </div>`;
+
+  setTimeout(()=>{
+    const c=gc(); const br=branches.slice(0,15);
+    mkChart('dh1',{type:'bar',data:{labels:br.map(b=>b.branch.length>13?b.branch.slice(0,13)+'…':b.branch),datasets:[
+      {label:'Current',data:br.map(b=>+(b.dis_pct*100).toFixed(1)),backgroundColor:c.rB,borderColor:c.red,borderWidth:1.5,borderRadius:4},
+      {label:'Last Month',data:br.map(b=>b.dis_pct_last!==null?+(b.dis_pct_last*100).toFixed(1):null),backgroundColor:c.bB,borderColor:c.blu,borderWidth:1.5,borderRadius:4},
+    ]},options:{...cd(),indexAxis:'y',plugins:leg(),responsive:true,maintainAspectRatio:false}});
+    mkChart('dh2',{type:'bar',data:{labels:br.map(b=>b.branch.length>13?b.branch.slice(0,13)+'…':b.branch),datasets:[{
+      data:br.map(b=>+(b.coll_pct*100).toFixed(1)),
+      backgroundColor:br.map(b=>b.coll_pct>=.7?c.gB:b.coll_pct>=.5?c.aB:c.rB),
+      borderColor:br.map(b=>b.coll_pct>=.7?c.grn:b.coll_pct>=.5?c.amb:c.red),
+      borderWidth:1.5,borderRadius:4,
+    }]},options:{...cd(),indexAxis:'y',responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// DISBURSEMENT
+// ═══════════════════════════════════════════════
+function rDisbursement(){
+  const d=S.data.disbursement;
+  if(!d){document.getElementById('mc').innerHTML=empty('Disbursement file not loaded');return;}
+  const rows=applyFilter(d).filter(r=>r.proj>0);
+  const tP=rows.reduce((s,b)=>s+b.proj,0),tD=rows.reduce((s,b)=>s+b.disb_amt,0);
+  const tS=rows.reduce((s,b)=>s+b.sanc_amt,0),tPr=rows.reduce((s,b)=>s+b.prosp_amt,0);
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Disbursement vs Projection</div><div class="section-meta">MTD · Sanction Pipeline · Prospect</div></div></div>
+    ${pills("goTo('disbursement')")}
+    <div class="kpi-grid kpi-grid-5">
+      <div class="kpi-card a-blue"><div class="kpi-label">Feb Target</div><div class="kpi-value">৳${n0(tP)}Cr</div><div class="kpi-sub">Monthly ND projection</div></div>
+      <div class="kpi-card ${tD/tP>=.8?'a-green':tD/tP>=.6?'a-amber':'a-red'}"><div class="kpi-label">Disbursed MTD</div><div class="kpi-value">৳${n0(tD)}Cr</div><div class="kpi-sub">${pct(tD/tP)} of target</div></div>
+      <div class="kpi-card a-amber"><div class="kpi-label">Sanctioned</div><div class="kpi-value">৳${n0(tS)}Cr</div><div class="kpi-sub">Ready to disburse</div></div>
+      <div class="kpi-card a-blue"><div class="kpi-label">Prospect</div><div class="kpi-value">৳${n0(tPr)}Cr</div><div class="kpi-sub">In pipeline</div></div>
+      <div class="kpi-card a-green"><div class="kpi-label">On Track ≥70%</div><div class="kpi-value">${rows.filter(b=>b.nd_pct>=.7).length}</div><div class="kpi-sub">of ${rows.length} branches</div></div>
+    </div>
+    <div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">ND Achievement % by Branch</div><div style="height:260px"><canvas id="db1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Disbursed vs Target vs Sanction</div><div style="height:260px"><canvas id="db2"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-header"><span class="card-title">Branch Detail</span></div>
+    <div class="card-body"><table class="data-table"><thead><tr>
+      <th>Branch</th><th>Region</th><th class="r">Target</th><th class="r">Disbursed</th><th class="r">ND%</th>
+      <th class="r">Sanc AC</th><th class="r">Sanc Amt</th><th class="r">Prosp AC</th><th class="r">Prosp Amt</th>
+    </tr></thead><tbody>
+    ${rows.map(r=>`<tr>
+      <td class="nm">${r.name}</td><td>${rbadge(r.org?horbKey(r.org.horb):'')}</td>
+      <td class="r mn">${n2(r.proj)}</td><td class="r mn">${n2(r.disb_amt)}</td>
+      <td class="r">${pb(r.nd_pct)}</td>
+      <td class="r mn">${r.sanc_ac}</td><td class="r mn">${n2(r.sanc_amt)}</td>
+      <td class="r mn">${r.prosp_ac}</td><td class="r mn">${n2(r.prosp_amt)}</td>
+    </tr>`).join('')}
+    </tbody></table></div></div>`;
+
+  setTimeout(()=>{
+    const c=gc();
+    const sorted=[...rows].sort((a,b)=>b.nd_pct-a.nd_pct).slice(0,16);
+    mkChart('db1',{type:'bar',data:{labels:sorted.map(b=>b.name.length>13?b.name.slice(0,13)+'…':b.name),datasets:[{
+      data:sorted.map(b=>+(b.nd_pct*100).toFixed(1)),
+      backgroundColor:sorted.map(b=>b.nd_pct>=.8?c.gB:b.nd_pct>=.6?c.aB:c.rB),
+      borderColor:sorted.map(b=>b.nd_pct>=.8?c.grn:b.nd_pct>=.6?c.amb:c.red),
+      borderWidth:1.5,borderRadius:4,
+    }]},options:{...cd(),indexAxis:'y',responsive:true,maintainAspectRatio:false}});
+    mkChart('db2',{type:'bar',data:{labels:sorted.map(b=>b.name.length>11?b.name.slice(0,11)+'…':b.name),datasets:[
+      {label:'Target',data:sorted.map(b=>+n2(b.proj)),backgroundColor:'rgba(0,0,0,0.04)',borderColor:c.txt,borderWidth:1,borderRadius:3},
+      {label:'Disbursed',data:sorted.map(b=>+n2(b.disb_amt)),backgroundColor:c.bB,borderColor:c.blu,borderWidth:1.5,borderRadius:3},
+      {label:'Sanction',data:sorted.map(b=>+n2(b.sanc_amt)),backgroundColor:c.aB,borderColor:c.amb,borderWidth:1.5,borderRadius:3},
+    ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// SETTLEMENT
+// ═══════════════════════════════════════════════
+function rSettlement(){
+  const d=S.data.settlement;
+  if(!d){document.getElementById('mc').innerHTML=empty('Settlement file not loaded');return;}
+  const t=d.totals;
+  const ip=t.proj_isp?t.ach_isp/t.proj_isp:0, np=t.proj_npl?t.ach_npl/t.proj_npl:0;
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Settlement — Projection vs Achievement</div><div class="section-meta">ISP Decrease · NPL Release · Yet to Achieve</div></div></div>
+    <div class="kpi-grid kpi-grid-4">
+      <div class="kpi-card a-blue"><div class="kpi-label">ISP Dec. Projection</div><div class="kpi-value">৳${n2(t.proj_isp)}Cr</div><div class="kpi-sub">Monthly target</div></div>
+      <div class="kpi-card ${ip>=.5?'a-green':'a-red'}"><div class="kpi-label">ISP Achieved</div><div class="kpi-value">৳${n2(t.ach_isp)}Cr</div><div class="kpi-sub">${pb(ip)}</div></div>
+      <div class="kpi-card a-blue"><div class="kpi-label">NPL Release Proj.</div><div class="kpi-value">৳${n2(t.proj_npl)}Cr</div><div class="kpi-sub">Settlement target</div></div>
+      <div class="kpi-card ${np>=.5?'a-green':'a-red'}"><div class="kpi-label">NPL Released</div><div class="kpi-value">৳${n2(t.ach_npl)}Cr</div><div class="kpi-sub">${pb(np)}</div></div>
+    </div>
+    <div class="charts-row cr2">
+      <div class="chart-card"><div class="chart-title">ISP Decrease — Projection vs Achieved</div><div style="height:220px"><canvas id="st1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">NPL Release — Projection vs Released</div><div style="height:220px"><canvas id="st2"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-header"><span class="card-title">RM-wise Detail</span></div>
+    <div class="card-body"><table class="data-table"><thead><tr>
+      <th>RM / HoRB</th>
+      <th class="r">ISP Proj</th><th class="r">ISP Achieved</th><th class="r">ISP Yet</th><th>ISP Progress</th>
+      <th class="r">NPL Proj</th><th class="r">NPL Released</th><th class="r">NPL Yet</th><th>NPL Progress</th>
+    </tr></thead><tbody>
+    ${d.teams.map(r=>{
+      const ip2=r.proj_isp?r.ach_isp/r.proj_isp:0,np2=r.proj_npl?r.ach_npl/r.proj_npl:0;
+      return `<tr>
+        <td class="nm">${r.name}</td>
+        <td class="r mn">${n2(r.proj_isp)}</td><td class="r mn">${n2(r.ach_isp)}</td><td class="r mn">${n2(r.yet_isp)}</td><td>${pb(ip2)}</td>
+        <td class="r mn">${n2(r.proj_npl)}</td><td class="r mn">${n2(r.ach_npl)}</td><td class="r mn">${n2(r.yet_npl)}</td><td>${pb(np2)}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table></div></div>`;
+
+  setTimeout(()=>{
+    const c=gc(),tm=d.teams;
+    mkChart('st1',{type:'bar',data:{labels:tm.map(t=>t.name.split(' ')[0]),datasets:[
+      {label:'Projection',data:tm.map(t=>+n2(t.proj_isp)),backgroundColor:'rgba(0,0,0,0.04)',borderColor:c.txt,borderWidth:1,borderRadius:3},
+      {label:'Achieved',data:tm.map(t=>+n2(t.ach_isp)),backgroundColor:c.gB,borderColor:c.grn,borderWidth:1.5,borderRadius:3},
+    ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+    mkChart('st2',{type:'bar',data:{labels:tm.map(t=>t.name.split(' ')[0]),datasets:[
+      {label:'Projection',data:tm.map(t=>+n2(t.proj_npl)),backgroundColor:'rgba(0,0,0,0.04)',borderColor:c.txt,borderWidth:1,borderRadius:3},
+      {label:'Released',data:tm.map(t=>+n2(t.ach_npl)),backgroundColor:c.aB,borderColor:c.amb,borderWidth:1.5,borderRadius:3},
+    ]},options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// CHASE LIST
+// ═══════════════════════════════════════════════
+function rChase(){
+  const d=S.data; const items=[];
+
+  if(d.collection){
+    let rows=Object.values(d.collection).flat().filter(r=>r.curr_due>.5&&r.curr_ratio<.8);
+    if(S.rf!=='all') rows=rows.filter(r=>r.org&&horbKey(r.org.horb)===S.rf);
+    rows.sort((a,b)=>a.curr_ratio-b.curr_ratio).slice(0,15).forEach(r=>{
+      items.push({type:'Collection',name:r.name,rk:r.org?horbKey(r.org.horb):'',
+        metric:`${pct(r.curr_ratio)} collected · ৳${n2(r.amt_needed)}Cr needed`,sev:r.curr_ratio<.6?'red':'amber'});
+    });
+  }
+  if(d.dishonor){
+    let br=d.dishonor.branches.filter(b=>b.no_coll>15);
+    if(S.rf!=='all') br=br.filter(b=>b.org&&horbKey(b.org.horb)===S.rf);
+    br.sort((a,b)=>b.no_coll-a.no_coll).slice(0,5).forEach(b=>{
+      items.push({type:'Dishonor',name:b.branch,rk:b.org?horbKey(b.org.horb):'',
+        metric:`${b.no_coll} zero-collection accts · ${pct(b.dis_pct)} dishonor`,sev:'red'});
+    });
+  }
+  if(d.disbursement){
+    let low=d.disbursement.filter(r=>r.nd_pct<.5&&r.proj>20);
+    if(S.rf!=='all') low=low.filter(r=>r.org&&horbKey(r.org.horb)===S.rf);
+    low.sort((a,b)=>a.nd_pct-b.nd_pct).slice(0,5).forEach(r=>{
+      items.push({type:'Disbursement',name:r.name,rk:r.org?horbKey(r.org.horb):'',
+        metric:`${pct(r.nd_pct)} of ৳${n2(r.proj)}Cr · Gap ৳${n2(r.proj-r.disb_amt)}Cr`,sev:'amber'});
+    });
+  }
+  if(d.settlement){
+    d.settlement.teams.filter(t=>t.ach_isp===0&&t.proj_isp>0).forEach(t=>{
+      items.push({type:'Settlement',name:t.name,rk:'',metric:`0% — ৳${n2(t.yet_isp)}Cr remaining`,sev:'red'});
+    });
+  }
+
+  document.getElementById('chaseBadge').textContent=items.length;
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">🔴 Chase List</div><div class="section-meta">Auto-surfaced · Bottom performers · Immediate follow-up</div></div></div>
+    ${pills("goTo('chase')")}
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">${items.length} items flagged</span>
+        <div style="display:flex;gap:8px">
+          <span class="badge b-red">${items.filter(i=>i.sev==='red').length} critical</span>
+          <span class="badge b-amber">${items.filter(i=>i.sev==='amber').length} watch</span>
+        </div>
+      </div>
+      ${items.length===0?`<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">No items flagged.<br>Load data files or adjust region filter.</div></div>`
+      : items.map((it,i)=>`<div class="chase-item">
+        <span class="chase-rank">${i+1}</span>
+        <span class="badge ${it.sev==='red'?'b-red':'b-amber'}" style="min-width:88px;justify-content:center">${it.type}</span>
+        ${rbadge(it.rk)}
+        <div style="flex:1;min-width:0"><div class="chase-name">${it.name}</div><div class="chase-sub">${it.metric}</div></div>
+      </div>`).join('')}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════
+function empty(msg){return `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">${msg}.<br>Click "Load Files" to upload your SPRT data.</div></div>`;}
+
+function updateSidebar(){
+  const types=['dishonor','isp_npl','settlement','collection','disbursement'];
+  const labels={dishonor:'Dishonor',isp_npl:'ISP/NPL',settlement:'Settlement',collection:'Collection',disbursement:'Disbursement'};
+  document.getElementById('sidebarFiles').innerHTML=types.map(t=>`
+    <div class="file-item ${S.data[t]?'loaded':''}"><div class="file-dot"></div><div class="file-name">${labels[t]}</div></div>`).join('');
+  let cnt=0;
+  if(S.data.collection) cnt+=Object.values(S.data.collection).flat().filter(r=>r.curr_due>.5&&r.curr_ratio<.8).length;
+  if(S.data.dishonor) cnt+=S.data.dishonor.branches.filter(b=>b.no_coll>15).length;
+  document.getElementById('chaseBadge').textContent=Math.min(cnt,99);
+}
+
+function openLoadModal(){document.getElementById('loadModal').classList.add('open')}
+function closeModal(){document.getElementById('loadModal').classList.remove('open');S.files=[];document.getElementById('fileList').innerHTML='';}
+document.getElementById('loadModal').addEventListener('click',e=>{if(e.target===document.getElementById('loadModal'))closeModal();});
+
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// BOOT
+updateSidebar();
+goTo('overview');
+</script>
+</body>
+</html>
