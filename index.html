@@ -192,6 +192,21 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .empty-state{text-align:center;padding:44px 22px;color:var(--text3)}
 .empty-icon{font-size:30px;margin-bottom:11px;opacity:.4}
 .empty-text{font-size:13px;line-height:1.6}
+
+/* Bucket movement heatmap cells */
+.mv-up{background:var(--red-bg);color:var(--red);font-family:var(--mono);font-size:11px;padding:2px 6px;border-radius:3px;white-space:nowrap}
+.mv-dn{background:var(--green-bg);color:var(--green);font-family:var(--mono);font-size:11px;padding:2px 6px;border-radius:3px;white-space:nowrap}
+.mv-0{color:var(--text3);font-family:var(--mono);font-size:11px}
+/* PDAM status bar */
+.pdam-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;min-width:80px}
+.pdam-done{background:var(--green);height:100%}
+.pdam-yellow{background:var(--amber);height:100%}
+.pdam-red{background:var(--red);height:100%}
+.pdam-pend{background:var(--border2);height:100%}
+/* new file type badge colors */
+.ft-cls{background:var(--purple-bg);color:var(--purple)}
+.ft-pdm{background:var(--blue-bg);color:var(--blue)}
+
 @media(max-width:900px){
   .sidebar{display:none}.main{margin-left:0}
   .kpi-grid-4,.kpi-grid-5{grid-template-columns:repeat(2,1fr)}
@@ -223,6 +238,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
     <div class="nav-item" onclick="goTo('dishonor')" id="nav-dishonor"><span class="nav-icon">⚠️</span>Dishonor</div>
     <div class="nav-item" onclick="goTo('disbursement')" id="nav-disbursement"><span class="nav-icon">🏦</span>Disbursement</div>
     <div class="nav-item" onclick="goTo('settlement')" id="nav-settlement"><span class="nav-icon">🎯</span>Settlement</div>
+    <div class="nav-item" onclick="goTo('classification')" id="nav-classification"><span class="nav-icon">🔀</span>Bucket Movement</div>
+    <div class="nav-item" onclick="goTo('pdam')" id="nav-pdam"><span class="nav-icon">📍</span>PDAM</div>
     <div class="nav-item" onclick="goTo('chase')" id="nav-chase"><span class="nav-icon">🔴</span>Chase List<span class="nav-badge" id="chaseBadge">0</span></div>
   </div>
   <div class="sidebar-section">
@@ -338,7 +355,7 @@ function branchLookup(raw) {
 // ═══════════════════════════════════════════════
 const S = {
   theme:'light', mod:'overview', files:[],
-  data:{dishonor:null,isp_npl:null,settlement:null,collection:null,disbursement:null},
+  data:{dishonor:null,isp_npl:null,settlement:null,collection:null,disbursement:null,classification:null,pdam:null},
   rf:'all'  // region filter
 };
 
@@ -369,6 +386,8 @@ function detectType(wb) {
     if (j.includes('settlement')&&(j.includes('achieved')||j.includes('projection'))) return 'settlement';
     if ((j.includes('collection')&&j.includes('overdue'))||j.includes('collection ratio')) return 'collection';
     if (j.includes('disbursement')&&(j.includes('projection')||j.includes('sanction'))) return 'disbursement';
+    if (j.includes('classification movement')||(j.includes('std')&&j.includes('sma')&&j.includes('bl'))) return 'classification';
+    if (j.includes('post disbursement activity')||j.includes('pdam')||(j.includes('yellow')&&j.includes('red')&&j.includes('pending'))) return 'pdam';
   }
   return 'unknown';
 }
@@ -376,6 +395,7 @@ const FTYPES={
   dishonor:{l:'Dishonor',c:'ft-dis',i:'⚠️'},isp_npl:{l:'ISP/NPL',c:'ft-npl',i:'📊'},
   settlement:{l:'Settlement',c:'ft-set',i:'🎯'},collection:{l:'Collection',c:'ft-col',i:'💰'},
   disbursement:{l:'Disbursement',c:'ft-d2',i:'🏦'},organogram:{l:'Organogram',c:'ft-org',i:'🗂'},
+  classification:{l:'Bucket Movement',c:'ft-cls',i:'🔀'},pdam:{l:'PDAM',c:'ft-pdm',i:'📍'},
   unknown:{l:'Unknown',c:'ft-unk',i:'❓'},
 };
 function handleFiles(files) {
@@ -409,7 +429,9 @@ function processFiles() {
 // PARSERS  — all bugs fixed
 // ═══════════════════════════════════════════════
 function parseFile(t,wb){
-  return {dishonor:parseDishonor,isp_npl:parseISPNPL,settlement:parseSettlement,collection:parseCollection,disbursement:parseDisbursement}[t](wb);
+  return {dishonor:parseDishonor,isp_npl:parseISPNPL,settlement:parseSettlement,
+    collection:parseCollection,disbursement:parseDisbursement,
+    classification:parseClassification,pdam:parsePDAM}[t](wb);
 }
 
 function parseDishonor(wb) {
@@ -591,7 +613,7 @@ function goTo(mod){
   if(!Object.values(S.data).some(v=>v)){renderLanding();return;}
   ({overview:rOverview,regions:rRegions,portfolio:rPortfolio,
     collection:rCollection,dishonor:rDishonor,disbursement:rDisbursement,
-    settlement:rSettlement,chase:rChase})[mod]();
+    settlement:rSettlement,classification:rClassification,pdam:rPDAM,chase:rChase})[mod]();
 }
 
 // ═══════════════════════════════════════════════
@@ -1116,18 +1138,324 @@ function rChase(){
 }
 
 // ═══════════════════════════════════════════════
+// PARSER — CLASSIFICATION MOVEMENT
+// ═══════════════════════════════════════════════
+function parseClassification(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  // Grand totals: rows where col[1] is a JS Date object (Dec / Jan)
+  const grandRows=raw.filter(r=>r[1] instanceof Date && typeof r[2]==='number');
+  const dec=grandRows.find(r=>r[1].getMonth()===11)||grandRows[0];
+  const jan=grandRows.find(r=>r[1].getMonth()===0)||grandRows[1];
+  // Branch data: col[1]=string name, col[2]=number (STD Dec)
+  const SKIP=new Set(['std','sma','ss','df','bl','branch','grand total','total']);
+  const branches=raw.filter(r=>{
+    if(!r[1]||typeof r[1]!=='string'||typeof r[2]!=='number') return false;
+    return !SKIP.has(r[1].trim().toLowerCase());
+  }).map(r=>({
+    branch:r[1].trim(),
+    // Dec buckets (Crore)
+    std_dec:r[2]||0, sma_dec:r[3]||0, ss_dec:r[4]||0, df_dec:r[5]||0, bl_dec:r[6]||0,
+    // Jan buckets + change%
+    std_jan:r[8]||0,  std_chg: typeof r[9]==='number'?r[9]:null,
+    sma_jan:r[10]||0, sma_chg: typeof r[11]==='number'?r[11]:null,
+    ss_jan:r[12]||0,  ss_chg:  typeof r[13]==='number'?r[13]:null,
+    df_jan:r[14]||0,  df_chg:  typeof r[15]==='number'?r[15]:null,
+    bl_jan:r[16]||0,  bl_chg:  typeof r[17]==='number'?r[17]:null,
+    org:branchLookup(r[1]),
+  })).map(b=>({
+    ...b,
+    npl_dec: b.ss_dec+b.df_dec+b.bl_dec,
+    npl_jan: b.ss_jan+b.df_jan+b.bl_jan,
+    portfolio_dec: b.std_dec+b.sma_dec+b.ss_dec+b.df_dec+b.bl_dec,
+    portfolio_jan: b.std_jan+b.sma_jan+b.ss_jan+b.df_jan+b.bl_jan,
+  }));
+  return {
+    branches,
+    grand_dec: dec?{portfolio:dec[2]||0,npl:dec[3]||0,npl_pct:dec[4]||0}:{portfolio:0,npl:0,npl_pct:0},
+    grand_jan: jan?{portfolio:jan[2]||0,npl:jan[3]||0,npl_pct:jan[4]||0}:{portfolio:0,npl:0,npl_pct:0},
+  };
+}
+
+// ═══════════════════════════════════════════════
+// PARSER — PDAM
+// ═══════════════════════════════════════════════
+function parsePDAM(wb) {
+  const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+  const SKIP=new Set(['branch','sme division','grand total','total']);
+  const branches=raw.filter(r=>{
+    if(!r[1]||typeof r[1]!=='string'||typeof r[2]!=='number') return false;
+    return !SKIP.has(r[1].trim().toLowerCase());
+  }).map(r=>({
+    branch:r[1].trim(),
+    required:r[2]||0, completed:r[3]||0, pending:r[4]||0,
+    pct_pending:typeof r[5]==='number'?r[5]:0,
+    yellow:r[6]||0, yellow_pct:typeof r[7]==='number'?r[7]:0,
+    red:r[8]||0, red_pct:typeof r[9]==='number'?r[9]:0,
+    loc_mismatch_pct:typeof r[10]==='number'?r[10]:0,
+    loc_within50m:r[11]||0, loc_within50m_pct:typeof r[12]==='number'?r[12]:0,
+    org:branchLookup(r[1]),
+  }));
+  // Division totals row
+  const tot=raw.find(r=>r[1]&&String(r[1]).toLowerCase().includes('sme division'));
+  return {
+    branches,
+    total:{required:tot?tot[2]||0:0, completed:tot?tot[3]||0:0, pending:tot?tot[4]||0:0,
+      pct_pending:tot&&typeof tot[5]==='number'?tot[5]:0,
+      yellow:tot?tot[6]||0:0, red:tot?tot[8]||0:0,
+      loc_mismatch_pct:tot&&typeof tot[10]==='number'?tot[10]:0},
+  };
+}
+
+// ═══════════════════════════════════════════════
+// RENDERER — CLASSIFICATION / BUCKET MOVEMENT
+// ═══════════════════════════════════════════════
+function rClassification() {
+  const d=S.data.classification;
+  if(!d){document.getElementById('mc').innerHTML=empty('Bucket Movement file not loaded');return;}
+  const c=gc();
+  let branches=S.rf==='all'?d.branches:d.branches.filter(b=>b.org&&horbKey(b.org.horb)===S.rf);
+  const gd=d.grand_dec, gj=d.grand_jan;
+  const nplChg=gj.npl_pct-gd.npl_pct;
+
+  function chg(val) {
+    if(val===null||val===undefined) return '<span class="mv-0">—</span>';
+    const pct=(val*100).toFixed(1);
+    if(Math.abs(val)<0.001) return `<span class="mv-0">0%</span>`;
+    return val>0?`<span class="mv-up">▲${pct}%</span>`:`<span class="mv-dn">▼${Math.abs(parseFloat(pct))}%</span>`;
+  }
+  // For STD, negative is BAD (accounts leaving standard = deteriorating)
+  function chgStd(val) {
+    if(val===null||val===undefined) return '<span class="mv-0">—</span>';
+    const pct=(val*100).toFixed(1);
+    if(Math.abs(val)<0.001) return `<span class="mv-0">0%</span>`;
+    // Negative STD change = accounts moved to SMA/NPL = bad
+    return val<0?`<span class="mv-up">▼${Math.abs(parseFloat(pct))}%</span>`:`<span class="mv-dn">▲${pct}%</span>`;
+  }
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Bucket Movement — Classification</div><div class="section-meta">STD · SMA · SS · DF · BL — Dec vs Jan</div></div></div>
+    ${pills("goTo('classification')")}
+    <div class="kpi-grid kpi-grid-5" style="margin-bottom:20px">
+      <div class="kpi-card ab"><div class="kpi-label">Portfolio</div>
+        <div class="kpi-value">${n2(gj.portfolio/100)}Cr</div>
+        <div class="kpi-sub">Dec: ${n2(gd.portfolio/100)}Cr</div></div>
+      <div class="kpi-card ${nplChg>0?'ar':'ag'}"><div class="kpi-label">NPL % (Jan)</div>
+        <div class="kpi-value">${(gj.npl_pct*100).toFixed(2)}%</div>
+        <div class="kpi-sub">Dec: ${(gd.npl_pct*100).toFixed(2)}% <span class="badge ${nplChg>0?'b-red':'b-green'}">${nplChg>0?'▲':'▼'}${Math.abs(nplChg*100).toFixed(2)}pp</span></div></div>
+      <div class="kpi-card ar"><div class="kpi-label">NPL Amount (Jan)</div>
+        <div class="kpi-value">${n2(gj.npl/100)}Cr</div>
+        <div class="kpi-sub">Dec: ${n2(gd.npl/100)}Cr</div></div>
+      <div class="kpi-card aa"><div class="kpi-label">SMA (Jan)</div>
+        <div class="kpi-value">${n2(branches.reduce((s,b)=>s+b.sma_jan,0)/100)}Cr</div>
+        <div class="kpi-sub">Dec: ${n2(branches.reduce((s,b)=>s+b.sma_dec,0)/100)}Cr</div></div>
+      <div class="kpi-card ar"><div class="kpi-label">Branches Deteriorating</div>
+        <div class="kpi-value">${branches.filter(b=>b.npl_jan>b.npl_dec).length}</div>
+        <div class="kpi-sub">of ${branches.length} — NPL increased</div></div>
+    </div>
+    <div class="charts-row cr2" style="margin-bottom:18px">
+      <div class="chart-card"><div class="chart-title">NPL Bucket Composition — Jan (Top 12 Branches)</div>
+        <div style="height:260px"><canvas id="cls1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">SMA Movement Dec → Jan (৳ Crore)</div>
+        <div style="height:260px"><canvas id="cls2"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Branch-wise Bucket Movement</span>
+        <div class="search-bar"><span style="color:var(--text3)">🔍</span><input placeholder="Filter branch…" oninput="clsFilter(this.value)" style="background:none;border:none;outline:none;font-size:12px;color:var(--text);width:160px"></div>
+      </div>
+      <div class="card-body">
+        <table class="data-table" id="clsTable">
+          <thead><tr>
+            <th>Branch</th><th>Region</th>
+            <th class="right">STD Jan</th><th class="right">STD Δ</th>
+            <th class="right">SMA Jan</th><th class="right">SMA Δ</th>
+            <th class="right">SS Jan</th><th class="right">SS Δ</th>
+            <th class="right">DF Jan</th><th class="right">DF Δ</th>
+            <th class="right">BL Jan</th><th class="right">BL Δ</th>
+            <th class="right">NPL Dec</th><th class="right">NPL Jan</th><th>Trend</th>
+          </tr></thead>
+          <tbody id="clsTbody">
+          ${branches.map(b=>`<tr>
+            <td class="name-cell">${b.branch}</td>
+            <td>${rbadge(b.org?horbKey(b.org.horb):'')}</td>
+            <td class="right mono">${n2(b.std_jan/100)}</td><td class="right">${chgStd(b.std_chg)}</td>
+            <td class="right mono">${n2(b.sma_jan/100)}</td><td class="right">${chg(b.sma_chg)}</td>
+            <td class="right mono">${n2(b.ss_jan/100)}</td><td class="right">${chg(b.ss_chg)}</td>
+            <td class="right mono">${n2(b.df_jan/100)}</td><td class="right">${chg(b.df_chg)}</td>
+            <td class="right mono">${n2(b.bl_jan/100)}</td><td class="right">${chg(b.bl_chg)}</td>
+            <td class="right mono">${n2(b.npl_dec/100)}</td>
+            <td class="right mono"><strong>${n2(b.npl_jan/100)}</strong></td>
+            <td>${b.npl_jan>b.npl_dec?'<span class="badge b-red">▲ Worse</span>':b.npl_jan<b.npl_dec?'<span class="badge b-green">▼ Better</span>':'<span class="badge b-grey">—</span>'}</td>
+          </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  window.clsFilter=q=>{
+    document.querySelectorAll('#clsTbody tr').forEach(r=>{
+      r.style.display=r.children[0].textContent.toLowerCase().includes(q.toLowerCase())?'':'none';
+    });
+  };
+
+  setTimeout(()=>{
+    const c=gc();
+    const top12=[...branches].sort((a,b)=>b.npl_jan-a.npl_jan).slice(0,12);
+    mkChart('cls1',{type:'bar',
+      data:{labels:top12.map(b=>b.branch.length>10?b.branch.slice(0,10)+'…':b.branch),datasets:[
+        {label:'SS',data:top12.map(b=>+n2(b.ss_jan/100)),backgroundColor:c.aBg,borderColor:c.amber,borderWidth:1.5,borderRadius:3},
+        {label:'DF',data:top12.map(b=>+n2(b.df_jan/100)),backgroundColor:'rgba(239,68,68,0.15)',borderColor:'#ef4444',borderWidth:1.5,borderRadius:3},
+        {label:'BL',data:top12.map(b=>+n2(b.bl_jan/100)),backgroundColor:c.rBg,borderColor:c.red,borderWidth:1.5,borderRadius:3},
+      ]},
+      options:{...cd(),plugins:{...leg(),tooltip:{mode:'index',intersect:false}},
+        scales:{x:{stacked:true,grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}},
+                y:{stacked:true,grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}}},
+        responsive:true,maintainAspectRatio:false}});
+
+    const sorted=[...branches].sort((a,b)=>b.sma_chg-a.sma_chg).filter(b=>b.sma_chg!==null).slice(0,12);
+    mkChart('cls2',{type:'bar',
+      data:{labels:sorted.map(b=>b.branch.length>10?b.branch.slice(0,10)+'…':b.branch),datasets:[
+        {label:'SMA Dec',data:sorted.map(b=>+n2(b.sma_dec/100)),backgroundColor:'rgba(0,0,0,.05)',borderColor:c.txt,borderWidth:1,borderRadius:3},
+        {label:'SMA Jan',data:sorted.map(b=>+n2(b.sma_jan/100)),backgroundColor:c.aBg,borderColor:c.amber,borderWidth:1.5,borderRadius:3},
+      ]},
+      options:{...cd(),plugins:leg(),responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
+// RENDERER — PDAM
+// ═══════════════════════════════════════════════
+function rPDAM() {
+  const d=S.data.pdam;
+  if(!d){document.getElementById('mc').innerHTML=empty('PDAM file not loaded');return;}
+  const c=gc();
+  let branches=S.rf==='all'?d.branches:d.branches.filter(b=>b.org&&horbKey(b.org.horb)===S.rf);
+  const t=d.total;
+  const totComp=branches.reduce((s,b)=>s+b.completed,0);
+  const totReq=branches.reduce((s,b)=>s+b.required,0);
+  const totRed=branches.reduce((s,b)=>s+b.red,0);
+  const totYel=branches.reduce((s,b)=>s+b.yellow,0);
+  const avgMismatch=branches.length?branches.reduce((s,b)=>s+b.loc_mismatch_pct,0)/branches.length:0;
+  // sorted by pending% descending
+  const sorted=[...branches].sort((a,b)=>b.pct_pending-a.pct_pending);
+
+  function pdamBar(b) {
+    const req=b.required||1;
+    const doneW=(b.completed-b.yellow-b.red)/req*100;
+    const yelW=b.yellow/req*100;
+    const redW=b.red/req*100;
+    const pendW=b.pending/req*100;
+    return `<div class="pdam-bar" title="Done:${b.completed} Yellow:${b.yellow} Red:${b.red} Pending:${b.pending}">
+      <div class="pdam-done"  style="width:${Math.max(0,doneW)}%"></div>
+      <div class="pdam-yellow"style="width:${Math.max(0,yelW)}%"></div>
+      <div class="pdam-red"   style="width:${Math.max(0,redW)}%"></div>
+      <div class="pdam-pend"  style="width:${Math.max(0,pendW)}%"></div>
+    </div>`;
+  }
+
+  document.getElementById('mc').innerHTML=`
+    <div class="section-header"><div><div class="section-title">Post Disbursement Activity (PDAM)</div><div class="section-meta">Completion · Risk Output · Location Quality</div></div></div>
+    ${pills("goTo('pdam')")}
+    <div class="kpi-grid kpi-grid-5" style="margin-bottom:20px">
+      <div class="kpi-card ab"><div class="kpi-label">Required</div>
+        <div class="kpi-value">${totReq.toLocaleString()}</div><div class="kpi-sub">Total PDAM activities</div></div>
+      <div class="kpi-card ${(1-totComp/totReq)<.4?'ag':(1-totComp/totReq)<.6?'aa':'ar'}"><div class="kpi-label">Completed</div>
+        <div class="kpi-value">${totComp.toLocaleString()}</div>
+        <div class="kpi-sub">${((totComp/totReq)*100).toFixed(1)}% done · ${(totReq-totComp).toLocaleString()} pending</div></div>
+      <div class="kpi-card aa"><div class="kpi-label">Yellow Flags</div>
+        <div class="kpi-value">${totYel}</div><div class="kpi-sub">Mild risk output</div></div>
+      <div class="kpi-card ar"><div class="kpi-label">Red Flags</div>
+        <div class="kpi-value">${totRed}</div><div class="kpi-sub">High risk — needs action</div></div>
+      <div class="kpi-card ${avgMismatch>.3?'ar':avgMismatch>.15?'aa':'ag'}"><div class="kpi-label">Location Mismatch</div>
+        <div class="kpi-value">${(avgMismatch*100).toFixed(1)}%</div><div class="kpi-sub">Avg &gt;1.5km from branch</div></div>
+    </div>
+    <div class="charts-row cr2" style="margin-bottom:18px">
+      <div class="chart-card"><div class="chart-title">PDAM Completion % by Branch</div>
+        <div style="height:280px"><canvas id="pdm1"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Red + Yellow Flags by Branch</div>
+        <div style="height:280px"><canvas id="pdm2"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Branch Detail</span>
+        <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--text3);font-family:var(--mono)">
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--green);display:inline-block"></span>Done</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--amber);display:inline-block"></span>Yellow</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--red);display:inline-block"></span>Red</span>
+          <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--border2);display:inline-block"></span>Pending</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <table class="data-table">
+          <thead><tr>
+            <th>Branch</th><th>Region</th>
+            <th class="right">Required</th><th class="right">Completed</th><th class="right">Pending%</th>
+            <th style="min-width:100px">Progress</th>
+            <th class="right">Yellow</th><th class="right">Yellow%</th>
+            <th class="right">Red</th><th class="right">Red%</th>
+            <th class="right">Loc Mismatch</th><th class="right">Within 50m</th>
+          </tr></thead>
+          <tbody>
+          ${sorted.map(b=>`<tr>
+            <td class="name-cell">${b.branch}</td>
+            <td>${rbadge(b.org?horbKey(b.org.horb):'')}</td>
+            <td class="right mono">${b.required}</td>
+            <td class="right mono">${b.completed}</td>
+            <td class="right"><span class="badge ${b.pct_pending>.6?'b-red':b.pct_pending>.4?'b-amber':'b-green'}">${(b.pct_pending*100).toFixed(1)}%</span></td>
+            <td>${pdamBar(b)}</td>
+            <td class="right mono">${b.yellow}</td>
+            <td class="right mono">${b.yellow_pct?(b.yellow_pct*100).toFixed(1)+'%':'—'}</td>
+            <td class="right mono">${b.red}</td>
+            <td class="right mono ${b.red_pct>.05?'b-red':''}">${b.red_pct?(b.red_pct*100).toFixed(1)+'%':'—'}</td>
+            <td class="right mono ${b.loc_mismatch_pct>.3?'b-amber':''}">${(b.loc_mismatch_pct*100).toFixed(1)}%</td>
+            <td class="right mono">${b.loc_within50m} <span style="color:var(--text3)">(${b.loc_within50m_pct?(b.loc_within50m_pct*100).toFixed(1)+'%':'—'})</span></td>
+          </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  setTimeout(()=>{
+    const c=gc();
+    const byComp=[...branches].sort((a,b)=>b.pct_pending-a.pct_pending);
+    mkChart('pdm1',{type:'bar',
+      data:{labels:byComp.map(b=>b.branch.length>10?b.branch.slice(0,10)+'…':b.branch),
+        datasets:[{
+          data:byComp.map(b=>+((b.completed/b.required)*100).toFixed(1)),
+          backgroundColor:byComp.map(b=>{const r=b.completed/b.required;return r>=.7?c.gBg:r>=.4?c.aBg:c.rBg;}),
+          borderColor:byComp.map(b=>{const r=b.completed/b.required;return r>=.7?c.green:r>=.4?c.amber:c.red;}),
+          borderWidth:1.5,borderRadius:4,
+        }]},
+      options:{...cd(),indexAxis:'y',responsive:true,maintainAspectRatio:false}});
+
+    const byRisk=[...branches].sort((a,b)=>(b.red+b.yellow)-(a.red+a.yellow)).slice(0,15);
+    mkChart('pdm2',{type:'bar',
+      data:{labels:byRisk.map(b=>b.branch.length>10?b.branch.slice(0,10)+'…':b.branch),
+        datasets:[
+          {label:'Red',data:byRisk.map(b=>b.red),backgroundColor:c.rBg,borderColor:c.red,borderWidth:1.5,borderRadius:3},
+          {label:'Yellow',data:byRisk.map(b=>b.yellow),backgroundColor:c.aBg,borderColor:c.amber,borderWidth:1.5,borderRadius:3},
+        ]},
+      options:{...cd(),plugins:leg(),scales:{
+        x:{stacked:true,grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}},
+        y:{stacked:true,grid:{color:c.grid},ticks:{color:c.txt,font:{family:'DM Mono',size:10}}}},
+        responsive:true,maintainAspectRatio:false}});
+  },60);
+}
+
+// ═══════════════════════════════════════════════
 // UTILITIES
 // ═══════════════════════════════════════════════
 function empty(msg){return `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">${msg}.<br>Click "Load Files" to upload your SPRT data.</div></div>`;}
 
 function updateSidebar(){
-  const types=['dishonor','isp_npl','settlement','collection','disbursement'];
-  const labels={dishonor:'Dishonor',isp_npl:'ISP/NPL',settlement:'Settlement',collection:'Collection',disbursement:'Disbursement'};
+  const types=['dishonor','isp_npl','settlement','collection','disbursement','classification','pdam'];
+  const labels={dishonor:'Dishonor',isp_npl:'ISP/NPL',settlement:'Settlement',collection:'Collection',disbursement:'Disbursement',classification:'Bucket Movement',pdam:'PDAM'};
   document.getElementById('sidebarFiles').innerHTML=types.map(t=>`
     <div class="file-item ${S.data[t]?'loaded':''}"><div class="file-dot"></div><div class="file-name">${labels[t]}</div></div>`).join('');
   let cnt=0;
   if(S.data.collection) cnt+=Object.values(S.data.collection).flat().filter(r=>r.curr_due>.5&&r.curr_ratio<.8).length;
   if(S.data.dishonor) cnt+=S.data.dishonor.branches.filter(b=>b.no_coll>15).length;
+  if(S.data.pdam) cnt+=S.data.pdam.branches.filter(b=>b.pct_pending>.6).length;
   document.getElementById('chaseBadge').textContent=Math.min(cnt,99);
 }
 
