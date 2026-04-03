@@ -206,6 +206,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 /* new file type badge colors */
 .ft-cls{background:var(--purple-bg);color:var(--purple)}
 .ft-pdm{background:var(--blue-bg);color:var(--blue)}
+.ft-sus{background:var(--amber-bg);color:var(--amber)}
 
 @media(max-width:900px){
   .sidebar{display:none}.main{margin-left:0}
@@ -240,6 +241,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
     <div class="nav-item" onclick="goTo('settlement')" id="nav-settlement"><span class="nav-icon">🎯</span>Settlement</div>
     <div class="nav-item" onclick="goTo('classification')" id="nav-classification"><span class="nav-icon">🔀</span>Bucket Movement</div>
     <div class="nav-item" onclick="goTo('pdam')" id="nav-pdam"><span class="nav-icon">📍</span>PDAM</div>
+    <div class="nav-item" onclick="goTo('suspense')" id="nav-suspense"><span class="nav-icon">🔍</span>Suspense</div>
     <div class="nav-item" onclick="goTo('chase')" id="nav-chase"><span class="nav-icon">🔴</span>Chase List<span class="nav-badge" id="chaseBadge">0</span></div>
   </div>
   <div class="sidebar-section">
@@ -355,7 +357,7 @@ function branchLookup(raw) {
 // ═══════════════════════════════════════════════
 const S = {
   theme:'light', mod:'overview', files:[],
-  data:{dishonor:null,isp_npl:null,settlement:null,collection:null,disbursement:null,classification:null,pdam:null},
+  data:{dishonor:null,isp_npl:null,settlement:null,collection:null,disbursement:null,classification:null,pdam:null,suspense:null},
   rf:'all'  // region filter
 };
 
@@ -388,6 +390,7 @@ function detectType(wb) {
     if (j.includes('disbursement')&&(j.includes('projection')||j.includes('sanction'))) return 'disbursement';
     if (j.includes('classification movement')||(j.includes('std')&&j.includes('sma')&&j.includes('bl'))) return 'classification';
     if (j.includes('post disbursement activity')||j.includes('pdam')||(j.includes('yellow')&&j.includes('red')&&j.includes('pending'))) return 'pdam';
+    if (j.includes('suspense')) return 'suspense';
   }
   return 'unknown';
 }
@@ -396,6 +399,7 @@ const FTYPES={
   settlement:{l:'Settlement',c:'ft-set',i:'🎯'},collection:{l:'Collection',c:'ft-col',i:'💰'},
   disbursement:{l:'Disbursement',c:'ft-d2',i:'🏦'},organogram:{l:'Organogram',c:'ft-org',i:'🗂'},
   classification:{l:'Bucket Movement',c:'ft-cls',i:'🔀'},pdam:{l:'PDAM',c:'ft-pdm',i:'📍'},
+  suspense:{l:'Suspense',c:'ft-sus',i:'🔍'},
   unknown:{l:'Unknown',c:'ft-unk',i:'❓'},
 };
 function handleFiles(files) {
@@ -431,7 +435,7 @@ function processFiles() {
 function parseFile(t,wb){
   return {dishonor:parseDishonor,isp_npl:parseISPNPL,settlement:parseSettlement,
     collection:parseCollection,disbursement:parseDisbursement,
-    classification:parseClassification,pdam:parsePDAM}[t](wb);
+    classification:parseClassification,pdam:parsePDAM,suspense:parseSuspense}[t](wb);
 }
 
 function parseDishonor(wb) {
@@ -613,7 +617,8 @@ function goTo(mod){
   if(!Object.values(S.data).some(v=>v)){renderLanding();return;}
   ({overview:rOverview,regions:rRegions,portfolio:rPortfolio,
     collection:rCollection,dishonor:rDishonor,disbursement:rDisbursement,
-    settlement:rSettlement,classification:rClassification,pdam:rPDAM,chase:rChase})[mod]();
+    settlement:rSettlement,classification:rClassification,pdam:rPDAM,
+    suspense:rSuspense,chase:rChase})[mod]();
 }
 
 // ═══════════════════════════════════════════════
@@ -1443,13 +1448,203 @@ function rPDAM() {
 }
 
 // ═══════════════════════════════════════════════
+// PARSER — SUSPENSE ANALYSIS
+// ═══════════════════════════════════════════════
+function parseSuspense(wb) {
+  const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:null});
+
+  // Grand total: row where col[1] is null/undefined and col[2] is a large number
+  const grandRow = raw.find(r => !r[1] && typeof r[2]==='number' && r[2] > 1e6);
+
+  // Branch rows: col[1] = string name, col[2] = Dec amount, col[3] = Jan amount, col[4] = change%
+  const SKIP = new Set(['branch','total','grand total','sme division']);
+  const branches = raw.filter(r => {
+    if (!r[1] || typeof r[1]!=='string' || typeof r[2]!=='number') return false;
+    return !SKIP.has(r[1].trim().toLowerCase());
+  }).map(r => ({
+    branch:   String(r[1]).trim(),
+    dec:      r[2] || 0,   // raw taka
+    jan:      r[3] || 0,
+    chg_pct:  typeof r[4]==='number' ? r[4] : 0,
+    org:      branchLookup(r[1]),
+  }));
+
+  // Convert to Lakh for display (÷100000)
+  const toLakh = v => v / 1e5;
+
+  return {
+    branches: branches.map(b => ({...b, dec_lakh: toLakh(b.dec), jan_lakh: toLakh(b.jan)})),
+    grand_dec: grandRow ? toLakh(grandRow[2]) : 0,
+    grand_jan: grandRow ? toLakh(grandRow[3]) : 0,
+    grand_chg: grandRow && typeof grandRow[4]==='number' ? grandRow[4] : 0,
+  };
+}
+
+// ═══════════════════════════════════════════════
+// RENDERER — SUSPENSE ANALYSIS
+// ═══════════════════════════════════════════════
+function rSuspense() {
+  const d = S.data.suspense;
+  if (!d) { document.getElementById('mc').innerHTML = empty('Suspense Analysis file not loaded'); return; }
+
+  let branches = S.rf==='all' ? d.branches : d.branches.filter(b => b.org && horbKey(b.org.horb)===S.rf);
+  const totDec  = branches.reduce((s,b) => s+b.dec_lakh, 0);
+  const totJan  = branches.reduce((s,b) => s+b.jan_lakh, 0);
+  const totChg  = totDec ? (totJan-totDec)/totDec : 0;
+  const rising  = branches.filter(b => b.chg_pct > 0).length;
+  const top5    = [...branches].sort((a,b) => b.jan_lakh - a.jan_lakh).slice(0,5);
+  const worst5  = [...branches].sort((a,b) => b.chg_pct  - a.chg_pct).slice(0,5);
+
+  // sort table: highest Jan suspense first
+  const sorted = [...branches].sort((a,b) => b.jan_lakh - a.jan_lakh);
+
+  const chgBadge = v => {
+    const pct = (v*100).toFixed(1);
+    if (Math.abs(v) < 0.001) return `<span class="badge b-grey">0%</span>`;
+    return v > 0
+      ? `<span class="badge b-red">▲ ${pct}%</span>`
+      : `<span class="badge b-green">▼ ${Math.abs(pct)}%</span>`;
+  };
+
+  const c = gc();
+
+  document.getElementById('mc').innerHTML = `
+    <div class="section-header">
+      <div><div class="section-title">Suspense Analysis</div>
+      <div class="section-meta">Dec-25 vs Jan-26 · Branch-wise · Amount in ৳ Lakh</div></div>
+    </div>
+    ${pills("goTo('suspense')")}
+
+    <div class="kpi-grid kpi-grid-5" style="margin-bottom:20px">
+      <div class="kpi-card ab">
+        <div class="kpi-label">Total Suspense (Jan)</div>
+        <div class="kpi-value">৳${n2(totJan)}L</div>
+        <div class="kpi-sub">Dec: ৳${n2(totDec)}L</div>
+      </div>
+      <div class="kpi-card ${totChg>0.1?'ar':totChg>0.05?'aa':'ag'}">
+        <div class="kpi-label">Overall Change</div>
+        <div class="kpi-value">${(totChg*100).toFixed(1)}%</div>
+        <div class="kpi-sub"><span class="badge ${totChg>0?'b-red':'b-green'}">${totChg>0?'▲':'▼'} ${Math.abs(totChg*100).toFixed(2)}%</span> Dec→Jan</div>
+      </div>
+      <div class="kpi-card ar">
+        <div class="kpi-label">Branches Rising</div>
+        <div class="kpi-value">${rising}</div>
+        <div class="kpi-sub">of ${branches.length} — suspense increased</div>
+      </div>
+      <div class="kpi-card aa">
+        <div class="kpi-label">Highest Suspense</div>
+        <div class="kpi-value">${top5[0]?top5[0].branch:'—'}</div>
+        <div class="kpi-sub">৳${top5[0]?n2(top5[0].jan_lakh):'0'}L</div>
+      </div>
+      <div class="kpi-card ar">
+        <div class="kpi-label">Fastest Growing</div>
+        <div class="kpi-value">${worst5[0]?worst5[0].branch:'—'}</div>
+        <div class="kpi-sub">▲${worst5[0]?(worst5[0].chg_pct*100).toFixed(1):'0'}% MoM</div>
+      </div>
+    </div>
+
+    <div class="charts-row cr2" style="margin-bottom:18px">
+      <div class="chart-card">
+        <div class="chart-title">Suspense Amount — Dec vs Jan (৳ Lakh, Top 15)</div>
+        <div style="height:300px"><canvas id="sus1"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Month-on-Month Change % by Branch</div>
+        <div style="height:300px"><canvas id="sus2"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Branch Detail — sorted by Jan suspense</span>
+        <div class="search-bar">
+          <span style="color:var(--text3)">🔍</span>
+          <input placeholder="Filter branch…" oninput="susFilter(this.value)"
+            style="background:none;border:none;outline:none;font-size:12px;color:var(--text);width:160px">
+        </div>
+      </div>
+      <div class="card-body">
+        <table class="data-table" id="susTable">
+          <thead><tr>
+            <th>Branch</th><th>Region</th>
+            <th class="right">Dec-25 (৳L)</th>
+            <th class="right">Jan-26 (৳L)</th>
+            <th class="right">Change (৳L)</th>
+            <th class="right">Change %</th>
+            <th style="min-width:120px">Share of Total</th>
+          </tr></thead>
+          <tbody id="susTbody">
+          ${sorted.map(b => {
+            const share = totJan ? b.jan_lakh/totJan : 0;
+            const delta = b.jan_lakh - b.dec_lakh;
+            return `<tr>
+              <td class="name-cell">${b.branch}</td>
+              <td>${rbadge(b.org ? horbKey(b.org.horb) : '')}</td>
+              <td class="right mono">${n2(b.dec_lakh)}</td>
+              <td class="right mono"><strong>${n2(b.jan_lakh)}</strong></td>
+              <td class="right mono ${delta>0?'':''}">
+                <span class="badge ${delta>0?'b-red':'b-green'}">${delta>0?'+':''}${n2(delta)}</span>
+              </td>
+              <td class="right">${chgBadge(b.chg_pct)}</td>
+              <td>
+                <div class="progress-wrap">
+                  <div class="progress-bar"><div class="progress-fill"
+                    style="width:${Math.min(100,share*100).toFixed(1)}%;background:${b.chg_pct>.15?'var(--red)':b.chg_pct>.05?'var(--amber)':'var(--blue)'}">
+                  </div></div>
+                  <span class="progress-pct">${(share*100).toFixed(1)}%</span>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  window.susFilter = q => {
+    document.querySelectorAll('#susTbody tr').forEach(r => {
+      r.style.display = r.children[0].textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+    });
+  };
+
+  setTimeout(() => {
+    const c = gc();
+    const top15 = [...branches].sort((a,b) => b.jan_lakh - a.jan_lakh).slice(0,15);
+
+    mkChart('sus1', {type:'bar',
+      data:{
+        labels: top15.map(b => b.branch.length>11 ? b.branch.slice(0,11)+'…' : b.branch),
+        datasets:[
+          {label:'Dec-25', data:top15.map(b=>+n2(b.dec_lakh)), backgroundColor:'rgba(0,0,0,.05)', borderColor:c.txt, borderWidth:1, borderRadius:3},
+          {label:'Jan-26', data:top15.map(b=>+n2(b.jan_lakh)),
+            backgroundColor:top15.map(b=>b.chg_pct>.1?c.rBg:b.chg_pct>.05?c.aBg:c.bBg),
+            borderColor:top15.map(b=>b.chg_pct>.1?c.red:b.chg_pct>.05?c.amber:c.blue),
+            borderWidth:1.5, borderRadius:3},
+        ]},
+      options:{...cd(), plugins:leg(), responsive:true, maintainAspectRatio:false}});
+
+    const allSorted = [...branches].sort((a,b) => b.chg_pct - a.chg_pct);
+    mkChart('sus2', {type:'bar',
+      data:{
+        labels: allSorted.map(b => b.branch.length>11 ? b.branch.slice(0,11)+'…' : b.branch),
+        datasets:[{
+          data: allSorted.map(b => +(b.chg_pct*100).toFixed(1)),
+          backgroundColor: allSorted.map(b => b.chg_pct>.1?c.rBg:b.chg_pct>.05?c.aBg:c.gBg),
+          borderColor:     allSorted.map(b => b.chg_pct>.1?c.red:b.chg_pct>.05?c.amber:c.green),
+          borderWidth:1.5, borderRadius:4,
+        }]},
+      options:{...cd(), indexAxis:'y', responsive:true, maintainAspectRatio:false}});
+  }, 60);
+}
+
+// ═══════════════════════════════════════════════
 // UTILITIES
 // ═══════════════════════════════════════════════
 function empty(msg){return `<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">${msg}.<br>Click "Load Files" to upload your SPRT data.</div></div>`;}
 
 function updateSidebar(){
-  const types=['dishonor','isp_npl','settlement','collection','disbursement','classification','pdam'];
-  const labels={dishonor:'Dishonor',isp_npl:'ISP/NPL',settlement:'Settlement',collection:'Collection',disbursement:'Disbursement',classification:'Bucket Movement',pdam:'PDAM'};
+  const types=['dishonor','isp_npl','settlement','collection','disbursement','classification','pdam','suspense'];
+  const labels={dishonor:'Dishonor',isp_npl:'ISP/NPL',settlement:'Settlement',collection:'Collection',disbursement:'Disbursement',classification:'Bucket Movement',pdam:'PDAM',suspense:'Suspense'};
   document.getElementById('sidebarFiles').innerHTML=types.map(t=>`
     <div class="file-item ${S.data[t]?'loaded':''}"><div class="file-dot"></div><div class="file-name">${labels[t]}</div></div>`).join('');
   let cnt=0;
