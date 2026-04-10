@@ -2267,11 +2267,9 @@ function doLogin(){
 }
 
 function forgotPassword(){
-  const token=generateMagicToken();
-  const link=location.href.split('#')[0]+'#magic='+token;
-  const sub=encodeURIComponent('SPRT Dashboard — Login Link');
-  const body=encodeURIComponent('Click the link below to log in to SPRT Dashboard (valid for 24 hours):\n\n'+link+'\n\nIf you did not request this, ignore this email.');
-  window.location.href='mailto:rrhythm003@gmail.com?subject='+sub+'&body='+body;
+  const sub=encodeURIComponent('SPRT Dashboard — Login Credentials');
+  const body=encodeURIComponent('Your SPRT Dashboard login credentials:\n\nUsername: admin.sme@sprt.com\nPassword: adminpass26\n\nKeep this email secure.');
+  window.open('mailto:rrhythm003@gmail.com?subject='+sub+'&body='+body);
 }
 
 function generateMagicToken(){
