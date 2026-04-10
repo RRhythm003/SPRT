@@ -208,11 +208,41 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .ft-pdm{background:var(--blue-bg);color:var(--blue)}
 .ft-sus{background:var(--amber-bg);color:var(--amber)}
 
+/* HAMBURGER + MOBILE SIDEBAR */
+.hamburger-btn{display:none;background:none;border:none;cursor:pointer;font-size:22px;color:var(--text);padding:4px 8px;line-height:1;margin-right:2px}
+.sidebar-backdrop{display:none;position:fixed;inset:0;z-index:199;background:rgba(0,0,0,.35)}
 @media(max-width:900px){
-  .sidebar{display:none}.main{margin-left:0}
+  .hamburger-btn{display:flex;align-items:center}
+  .sidebar{
+    position:fixed;top:52px;left:0;bottom:0;z-index:200;
+    transform:translateX(-100%);transition:transform .25s ease;
+    width:220px;box-shadow:2px 0 20px rgba(0,0,0,.22)
+  }
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-backdrop.open{display:block}
+  .main{margin-left:0}
   .kpi-grid-4,.kpi-grid-5{grid-template-columns:repeat(2,1fr)}
   .cr2{grid-template-columns:1fr}
 }
+/* LOGIN OVERLAY */
+.login-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(4px)}
+.login-overlay.hidden{display:none}
+.login-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:36px 32px;width:360px;max-width:90vw;box-shadow:0 8px 40px rgba(0,0,0,.3)}
+.login-logo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
+.login-logo-mark{width:36px;height:36px;background:var(--idlc);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:white;font-weight:500;letter-spacing:-.5px}
+.login-title{font-size:15px;font-weight:600;color:var(--text);line-height:1.2}
+.login-subtitle{font-size:11px;color:var(--text2)}
+.login-field{margin-bottom:14px}
+.login-field label{display:block;font-size:11px;font-weight:500;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.login-field input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border2);border-radius:8px;background:var(--bg3);color:var(--text);font-family:var(--font);font-size:13px;outline:none;transition:border-color .15s}
+.login-field input:focus{border-color:var(--idlc)}
+.login-submit{width:100%;padding:11px;background:var(--idlc);color:white;border:none;border-radius:8px;font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s;margin-top:4px}
+.login-submit:hover{opacity:.88}
+.login-submit:disabled{opacity:.5;cursor:not-allowed}
+.login-forgot{display:block;text-align:center;margin-top:14px;font-size:12px;color:var(--idlc);cursor:pointer}
+.login-forgot:hover{text-decoration:underline}
+.login-error{color:#e53e3e;font-size:12px;margin-top:8px;min-height:16px;text-align:center}
+.content-blur{filter:blur(4px);pointer-events:none;user-select:none;transition:filter .3s}
 /* SORTABLE HEADERS */
 .data-table thead th.sortable{cursor:pointer;user-select:none;position:relative;padding-right:20px}
 .data-table thead th.sortable:hover{background:var(--border);color:var(--text)}
@@ -274,6 +304,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 <body>
 
 <nav class="nav">
+  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" title="Menu">☰</button>
   <div class="nav-logo">
     <div class="nav-logo-mark">SPRT</div>
     <div><div class="nav-title">Portfolio Review</div><div class="nav-subtitle">SME Banking · IDLC Finance</div></div>
@@ -308,6 +339,22 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
     <div id="sidebarFiles"></div>
   </div>
 </aside>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+
+<div class="login-overlay hidden" id="loginOverlay">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-mark">SPRT</div>
+      <div><div class="login-title">Portfolio Review</div><div class="login-subtitle">SME Banking · IDLC Finance</div></div>
+    </div>
+    <div class="login-field"><label>Username</label><input type="email" id="loginUser" placeholder="admin.sme@sprt.com" autocomplete="username"></div>
+    <div class="login-field"><label>Password</label><input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="login-error" id="loginErr"></div>
+    <button class="login-submit" id="loginBtn" onclick="doLogin()">Login</button>
+    <a class="login-forgot" onclick="forgotPassword()">Forgot Password?</a>
+  </div>
+</div>
 
 <main class="main"><div class="content" id="mc"></div></main>
 
@@ -877,6 +924,7 @@ function applyFilter(arr){
 // NAVIGATION
 // ═══════════════════════════════════════════════
 function goTo(mod){
+  closeMobileSidebar();
   S.mod=mod;
   document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
   const el=document.getElementById('nav-'+mod);if(el)el.classList.add('active');
@@ -2156,9 +2204,134 @@ function toast(msg){
   setTimeout(()=>t.classList.remove('show'),3000);
 }
 
+// ═══════════════════════════════════════════════
+// AUTH + MOBILE SIDEBAR
+const AUTH_USER='admin.sme@sprt.com';
+const AUTH_PASS='adminpass26';
+const SESSION_KEY='sprt_session';
+const SESSION_DAYS=30;
+const LOCKOUT_KEY='sprt_lockout';
+const MAX_ATTEMPTS=5;
+const COOLDOWN_MS=10*60*1000;
+const MAGIC_PREFIX='sprt_magic_';
+
+function isLoggedIn(){
+  try{
+    const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
+    if(!s)return false;
+    if(Date.now()>s.exp){localStorage.removeItem(SESSION_KEY);return false;}
+    return true;
+  }catch{return false;}
+}
+
+function setSession(){
+  localStorage.setItem(SESSION_KEY,JSON.stringify({exp:Date.now()+SESSION_DAYS*864e5}));
+}
+
+function getLockout(){
+  try{return JSON.parse(localStorage.getItem(LOCKOUT_KEY)||'{}')}catch{return {};}
+}
+
+function setLockout(o){localStorage.setItem(LOCKOUT_KEY,JSON.stringify(o));}
+
+function doLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginErr');
+  const btn=document.getElementById('loginBtn');
+  err.textContent='';
+
+  const lk=getLockout();
+  if(lk.until&&Date.now()<lk.until){
+    const mins=Math.ceil((lk.until-Date.now())/60000);
+    err.textContent=`Too many attempts. Try again in ${mins} minute${mins>1?'s':''}.`;
+    return;
+  }
+  if(u===AUTH_USER&&p===AUTH_PASS){
+    setLockout({});
+    setSession();
+    showDashboard();
+  } else {
+    const attempts=(lk.attempts||0)+1;
+    if(attempts>=MAX_ATTEMPTS){
+      setLockout({attempts,until:Date.now()+COOLDOWN_MS});
+      err.textContent='Too many failed attempts. Locked for 10 minutes.';
+      btn.disabled=true;
+      setTimeout(()=>{btn.disabled=false;err.textContent='';},COOLDOWN_MS);
+    } else {
+      setLockout({attempts});
+      const rem=MAX_ATTEMPTS-attempts;
+      err.textContent=`Incorrect credentials. ${rem} attempt${rem>1?'s':''} remaining.`;
+    }
+  }
+}
+
+function forgotPassword(){
+  const token=generateMagicToken();
+  const link=location.href.split('#')[0]+'#magic='+token;
+  const sub=encodeURIComponent('SPRT Dashboard — Login Link');
+  const body=encodeURIComponent('Click the link below to log in to SPRT Dashboard (valid for 24 hours):\n\n'+link+'\n\nIf you did not request this, ignore this email.');
+  window.location.href='mailto:rrhythm003@gmail.com?subject='+sub+'&body='+body;
+}
+
+function generateMagicToken(){
+  const token=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  localStorage.setItem(MAGIC_PREFIX+token,JSON.stringify({exp:Date.now()+24*36e5}));
+  return token;
+}
+
+function checkMagicToken(){
+  const hash=location.hash;
+  if(!hash.startsWith('#magic='))return false;
+  const token=hash.slice(7);
+  try{
+    const d=JSON.parse(localStorage.getItem(MAGIC_PREFIX+token)||'null');
+    if(d&&Date.now()<d.exp){
+      localStorage.removeItem(MAGIC_PREFIX+token);
+      setSession();
+      history.replaceState(null,'',location.pathname+location.search);
+      return true;
+    }
+  }catch{}
+  return false;
+}
+
+function showLoginOverlay(){
+  document.getElementById('loginOverlay').classList.remove('hidden');
+  document.querySelector('nav.nav').classList.add('content-blur');
+  document.querySelector('.sidebar').classList.add('content-blur');
+  document.querySelector('.main').classList.add('content-blur');
+}
+
+function showDashboard(){
+  document.getElementById('loginOverlay').classList.add('hidden');
+  document.querySelector('nav.nav').classList.remove('content-blur');
+  document.querySelector('.sidebar').classList.remove('content-blur');
+  document.querySelector('.main').classList.remove('content-blur');
+}
+
+function toggleMobileSidebar(){
+  const sb=document.querySelector('.sidebar');
+  const bd=document.getElementById('sidebarBackdrop');
+  const open=sb.classList.toggle('open');
+  bd.classList.toggle('open',open);
+}
+
+function closeMobileSidebar(){
+  const sb=document.querySelector('.sidebar');
+  const bd=document.getElementById('sidebarBackdrop');
+  if(sb){sb.classList.remove('open');}
+  if(bd){bd.classList.remove('open');}
+}
+
 // BOOT
 updateSidebar();
 goTo('overview');
+if(checkMagicToken()||isLoggedIn()){
+  // already authenticated, stay visible
+} else {
+  showLoginOverlay();
+}
 </script>
 </body>
 </html>
